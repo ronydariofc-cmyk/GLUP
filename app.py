@@ -6,10 +6,17 @@ from zoneinfo import ZoneInfo
 
 st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout="centered")
 
+# ESTILOS PARA QUE NINGUNA BARRA TAPE LOS BOTONES EN CELULAR
 st.markdown("""
     <style>
-    .block-container { padding-top: 0.8rem; padding-bottom: 1rem; }
-    div[data-testid="stExpander"] details summary p { font-size: 18px; font-weight: bold; }
+    .block-container {
+        padding-top: 3.8rem !important;
+        padding-bottom: 5rem !important;
+    }
+    div[data-testid="stExpander"] details summary p {
+        font-size: 18px;
+        font-weight: bold;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -114,15 +121,13 @@ if nav2.button(
     st.session_state.vista_actual = "cuadre"
     st.rerun()
 
-st.divider()
-
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
     
     st.markdown(
         f"""
-        <div style="background-color: #1E3A2F; padding: 10px; border-radius: 10px; text-align: center; border: 2px solid #2ECC71; margin-bottom: 10px;">
+        <div style="background-color: #1E3A2F; padding: 10px; border-radius: 10px; text-align: center; border: 2px solid #2ECC71; margin-top: 8px; margin-bottom: 10px;">
             <span style="color: #A3E4D7; font-size: 14px; font-weight: bold;">TOTAL DEL CLIENTE ({cant_actual} artículos)</span><br>
             <span style="color: #FFFFFF; font-size: 40px; font-weight: 900;">Q{total_actual:.2f}</span>
         </div>
@@ -247,7 +252,3 @@ elif st.session_state.vista_actual == "cuadre":
         st.dataframe(por_trabajador, use_container_width=True, hide_index=True)
         
         st.write("### 🏆 Productos Más Vendidos")
-        ranking = df.groupby("Detalle")["Cantidad"].sum().sort_values(ascending=False)
-        st.bar_chart(ranking)
-        
-        st.write("### 📋 Historial Detallado")
