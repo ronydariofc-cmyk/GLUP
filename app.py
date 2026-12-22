@@ -3,10 +3,10 @@ import pandas as pd
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from supabase import create_client
 
 st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout="centered")
 
-# ESTILOS PARA QUE NINGUNA BARRA TAPE LOS BOTONES EN CELULAR
 st.markdown("""
     <style>
     .block-container {
@@ -20,8 +20,17 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
+@st.cache_resource
+def iniciar_supabase():
+    url = st.secrets["SUPABASE_URL"]
+    key = st.secrets["SUPABASE_KEY"]
+    return create_client(url, key)
+
+supabase = iniciar_supabase()
+
 zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
+hoy_str = ahora.strftime("%d/%m/%Y")
 
 if os.path.exists("logo.png"):
     st.image("logo.png", use_container_width=True)
@@ -91,8 +100,20 @@ menu = {
     }
 }
 
-if "ventas" not in st.session_state:
-    st.session_state.ventas = []
+def cargar_ventas():
+    respuesta = supabase.table("ventas").select("*").order("id", desc=True).execute()
+    return respuesta.data
+
+ventas_nube = cargar_ventas()
+df_todas = pd.DataFrame(ventas_nube) if len(ventas_nube) > 0 else pd.DataFrame()
+
+total_hoy = 0.0
+if not df_todas.empty and "fecha" in df_todas.columns:
+    df_hoy = df_todas[df_todas["fecha"] == hoy_str]
+    total_hoy = float(df_hoy["total"].sum())
+else:
+    df_hoy = pd.DataFrame()
+
 if "carrito" not in st.session_state:
     st.session_state.carrito = []
 if "cat_abierta" not in st.session_state:
@@ -102,7 +123,6 @@ if "ver_detalle" not in st.session_state:
 if "vista_actual" not in st.session_state:
     st.session_state.vista_actual = "vender"
 
-total_dia_acumulado = sum(v["Total (Q)"] for v in st.session_state.ventas)
 nav1, nav2 = st.columns(2)
 
 if nav1.button(
@@ -114,7 +134,7 @@ if nav1.button(
     st.rerun()
 
 if nav2.button(
-    f"💰 Cuadre (Q{total_dia_acumulado:.0f})",
+    f"💰 Cuadre Hoy (Q{total_hoy:.0f})",
     type="primary" if st.session_state.vista_actual == "cuadre" else "secondary",
     use_container_width=True
 ):
@@ -139,29 +159,32 @@ if st.session_state.vista_actual == "vender":
         c1, c2, c3 = st.columns([2, 2, 1])
         
         if c1.button("✅ COBRAR", type="primary", use_container_width=True):
-            hora_exacta = datetime.now(zona_gt).strftime("%d/%m/%Y %I:%M:%S %p")
-            fecha_corta = datetime.now(zona_gt).strftime("%d/%m/%Y")
-            venta_id = len(set(v["No. Venta"] for v in st.session_state.ventas)) + 1
+            ahora_cobro = datetime.now(zona_gt)
+            hora_exacta = ahora_cobro.strftime("%d/%m/%Y %I:%M:%S %p")
+            fecha_corta = ahora_cobro.strftime("%d/%m/%Y")
+            
             df_c = pd.DataFrame(st.session_state.carrito)
             res = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
-            
             trabajador_actual = st.session_state.get("nombre_trabajador", "")
+            
+            filas_guardar = []
             for _, row in res.iterrows():
-                st.session_state.ventas.append({
-                    "No. Venta": venta_id,
-                    "Fecha": fecha_corta,
-                    "Fecha y Hora": hora_exacta,
-                    "Trabajador": trabajador_actual if trabajador_actual else "Sin nombre",
-                    "Categoría": row["Categoría"],
-                    "Producto": row["Producto"],
-                    "Detalle": row["Detalle"],
-                    "Cantidad": row["Cantidad"],
-                    "Total (Q)": row["Precio"] * row["Cantidad"]
+                filas_guardar.append({
+                    "fecha": fecha_corta,
+                    "fecha_hora": hora_exacta,
+                    "trabajador": trabajador_actual if trabajador_actual else "Sin nombre",
+                    "categoria": row["Categoría"],
+                    "producto": row["Producto"],
+                    "detalle": row["Detalle"],
+                    "cantidad": int(row["Cantidad"]),
+                    "total": float(row["Precio"] * row["Cantidad"])
                 })
+            
+            supabase.table("ventas").insert(filas_guardar).execute()
             st.session_state.carrito = []
             st.session_state.cat_abierta = None
             st.session_state.ver_detalle = False
-            st.toast("¡Venta sumada al cuadre del día!", icon="💰")
+            st.toast("¡Venta guardada en la nube!", icon="☁️")
             st.rerun()
             
         texto_editar = "🔼 Cerrar" if st.session_state.ver_detalle else f"📝 Editar ({cant_actual})"
@@ -227,28 +250,17 @@ if st.session_state.vista_actual == "vender":
     st.text_input("👤 Nombre del colaborador:", key="nombre_trabajador", placeholder="Escribe tu nombre aquí")
 
 elif st.session_state.vista_actual == "cuadre":
-    st.subheader("💰 Cuadre del Día")
-    st.caption(f"🕒 {ahora.strftime('%d/%m/%Y %I:%M %p')}")
+    st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
+    st.caption(f"🕒 Hora actual: {ahora.strftime('%I:%M %p')}")
     
-    if len(st.session_state.ventas) > 0:
-        df = pd.DataFrame(st.session_state.ventas)
-        total_efectivo = df["Total (Q)"].sum()
-        total_articulos = int(df["Cantidad"].sum())
-        total_clientes = df["No. Venta"].nunique()
+    if not df_hoy.empty:
+        total_efectivo = df_hoy["total"].sum()
+        total_articulos = int(df_hoy["cantidad"].sum())
         
         st.markdown(
             f"""
             <div style="background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;">
-                <span style="color: #F9E79F; font-size: 15px; font-weight: bold;">EFECTIVO A ENTREGAR EN CAJA</span><br>
+                <span style="color: #F9E79F; font-size: 15px; font-weight: bold;">EFECTIVO A ENTREGAR HOY</span><br>
                 <span style="color: #FFFFFF; font-size: 42px; font-weight: 900;">Q{total_efectivo:.2f}</span><br>
-                <span style="color: #D5DBDB; font-size: 14px;">{total_clientes} ventas | {total_articulos} productos vendidos</span>
+                <span style="color: #D5DBDB; font-size: 14px;">{total_articulos} productos vendidos hoy</span>
             </div>
-            """,
-            unsafe_allow_html=True
-        )
-        
-        st.write("### 👤 Venta por Colaborador")
-        por_trabajador = df.groupby("Trabajador")["Total (Q)"].sum().reset_index()
-        st.dataframe(por_trabajador, use_container_width=True, hide_index=True)
-        
-        st.write("### 🏆 Productos Más Vendidos")
