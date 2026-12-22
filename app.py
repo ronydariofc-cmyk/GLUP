@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 
 st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout="centered")
 
-# ESTILOS COMPACTOS PARA CELULAR
 st.markdown("""
     <style>
     .block-container { padding-top: 0.8rem; padding-bottom: 1rem; }
@@ -14,14 +13,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# HORA EXACTA DE GUATEMALA
 zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 
 if os.path.exists("logo.png"):
     st.image("logo.png", use_container_width=True)
 
-# MENÚ COMPLETO DE GLUP!
 menu = {
     "🥤 Aguas Frescas": {
         "Cremosa": 20.00,
@@ -87,7 +84,6 @@ menu = {
     }
 }
 
-# MEMORIA DE LA APP
 if "ventas" not in st.session_state:
     st.session_state.ventas = []
 if "carrito" not in st.session_state:
@@ -99,7 +95,6 @@ if "ver_detalle" not in st.session_state:
 if "vista_actual" not in st.session_state:
     st.session_state.vista_actual = "vender"
 
-# BOTONES PRINCIPALES DE NAVEGACIÓN (SIEMPRE VISIBLES EN CELULAR)
 total_dia_acumulado = sum(v["Total (Q)"] for v in st.session_state.ventas)
 nav1, nav2 = st.columns(2)
 
@@ -121,9 +116,6 @@ if nav2.button(
 
 st.divider()
 
-# ==========================================
-# PANTALLA 1: VENDER Y COBRAR
-# ==========================================
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
@@ -229,9 +221,6 @@ if st.session_state.vista_actual == "vender":
 
     st.text_input("👤 Nombre del colaborador:", key="nombre_trabajador", placeholder="Escribe tu nombre aquí")
 
-# ==========================================
-# PANTALLA 2: CUADRE DEL DÍA E HISTORIAL
-# ==========================================
 elif st.session_state.vista_actual == "cuadre":
     st.subheader("💰 Cuadre del Día")
     st.caption(f"🕒 {ahora.strftime('%d/%m/%Y %I:%M %p')}")
@@ -242,7 +231,6 @@ elif st.session_state.vista_actual == "cuadre":
         total_articulos = int(df["Cantidad"].sum())
         total_clientes = df["No. Venta"].nunique()
         
-        # CUADRO GRANDE DE ENTREGA DE EFECTIVO PARA EL COLABORADOR
         st.markdown(
             f"""
             <div style="background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;">
@@ -251,3 +239,15 @@ elif st.session_state.vista_actual == "cuadre":
                 <span style="color: #D5DBDB; font-size: 14px;">{total_clientes} ventas | {total_articulos} productos vendidos</span>
             </div>
             """,
+            unsafe_allow_html=True
+        )
+        
+        st.write("### 👤 Venta por Colaborador")
+        por_trabajador = df.groupby("Trabajador")["Total (Q)"].sum().reset_index()
+        st.dataframe(por_trabajador, use_container_width=True, hide_index=True)
+        
+        st.write("### 🏆 Productos Más Vendidos")
+        ranking = df.groupby("Detalle")["Cantidad"].sum().sort_values(ascending=False)
+        st.bar_chart(ranking)
+        
+        st.write("### 📋 Historial Detallado")
