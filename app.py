@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout="centered")
 
-# ESTILOS PARA COMPACTAR LA PANTALLA EN CELULAR
+# ESTILOS COMPACTOS PARA CELULAR
 st.markdown("""
     <style>
     .block-container { padding-top: 1rem; padding-bottom: 1rem; }
@@ -94,8 +94,10 @@ if "carrito" not in st.session_state:
     st.session_state.carrito = []
 if "cat_abierta" not in st.session_state:
     st.session_state.cat_abierta = None
+if "ver_detalle" not in st.session_state:
+    st.session_state.ver_detalle = False
 
-tab1, tab2, tab3 = st.tabs(["🛒 Menú Rápido", "🧾 Ver / Editar Pedido", "📊 Historial"])
+tab1, tab2 = st.tabs(["🛒 Cobrar / Menú", "📊 Historial y Más Vendidos"])
 
 with tab1:
     # MARCADOR GIGANTE SIEMPRE ARRIBA
@@ -112,10 +114,11 @@ with tab1:
         unsafe_allow_html=True
     )
 
-    # BOTONES DE COBRAR / VACIAR JUSTO DEBAJO DEL TOTAL (SIN BAJAR)
+    # BARRA DE ACCIÓN RÁPIDA (COBRAR / VER Y EDITAR / LIMPIAR)
     if cant_actual > 0:
-        c_cobrar, c_vaciar = st.columns([2, 1])
-        if c_cobrar.button("✅ COBRAR AHORA", type="primary", use_container_width=True):
+        c1, c2, c3 = st.columns([2, 2, 1])
+        
+        if c1.button("✅ COBRAR", type="primary", use_container_width=True):
             hora_exacta = datetime.now(zona_gt).strftime("%d/%m/%Y %I:%M:%S %p")
             venta_id = len(st.session_state.ventas) + 1
             df_c = pd.DataFrame(st.session_state.carrito)
@@ -135,16 +138,54 @@ with tab1:
                 })
             st.session_state.carrito = []
             st.session_state.cat_abierta = None
+            st.session_state.ver_detalle = False
             st.toast("¡Venta cobrada y guardada!", icon="💰")
             st.rerun()
             
-        if c_vaciar.button("🗑️ Limpiar", use_container_width=True):
-            st.session_state.carrito = []
+        texto_editar = "🔼 Cerrar lista" if st.session_state.ver_detalle else f"📝 Editar ({cant_actual})"
+        if c2.button(texto_editar, use_container_width=True):
+            st.session_state.ver_detalle = not st.session_state.ver_detalle
             st.rerun()
+
+        if c3.button("🗑️", help="Vaciar todo el pedido", use_container_width=True):
+            st.session_state.carrito = []
+            st.session_state.ver_detalle = False
+            st.rerun()
+
+        # VISTA DESPLEGABLE PARA REPETIR EL PEDIDO AL CLIENTE Y CORREGIR CANTIDADES
+        if st.session_state.ver_detalle:
+            with st.container(border=True):
+                st.write("**🧾 Resumen para confirmar con el cliente:**")
+                df_c = pd.DataFrame(st.session_state.carrito)
+                resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
+                
+                for idx, row in resumen.iterrows():
+                    col_txt, col_menos, col_mas = st.columns([4, 1, 1])
+                    subtotal = row["Precio"] * row["Cantidad"]
+                    col_txt.write(f"**{row['Cantidad']}x** {row['Detalle']} (Q{subtotal:.0f})")
+                    
+                    # Quitar 1 unidad
+                    if col_menos.button("➖", key=f"q_menos_{idx}", use_container_width=True):
+                        for k, item in enumerate(st.session_state.carrito):
+                            if item["Detalle"] == row["Detalle"]:
+                                st.session_state.carrito.pop(k)
+                                break
+                        if len(st.session_state.carrito) == 0:
+                            st.session_state.ver_detalle = False
+                        st.rerun()
+                        
+                    # Sumar 1 unidad
+                    if col_mas.button("➕", key=f"q_mas_{idx}", use_container_width=True):
+                        st.session_state.carrito.append({
+                            "Categoría": row["Categoría"],
+                            "Producto": row["Producto"],
+                            "Detalle": row["Detalle"],
+                            "Precio": row["Precio"]
+                        })
+                        st.rerun()
 
     # TÍTULOS DESPLEGABLES (ACORDEÓN)
     for cat, productos in menu.items():
-        # Contar cuántos productos de esta categoría lleva en el carrito
         en_carrito = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
         titulo_expander = f"{cat}  ✅ ({en_carrito})" if en_carrito > 0 else cat
         
@@ -152,7 +193,6 @@ with tab1:
         with st.expander(titulo_expander, expanded=esta_abierto):
             cols = st.columns(2)
             for i, (prod, precio) in enumerate(productos.items()):
-                # Contar cuántos de este sabor específico lleva
                 cant_sabor = sum(1 for item in st.session_state.carrito if item["Detalle"] == f"{cat} - {prod}")
                 etiqueta = f"➕ {prod} ({cant_sabor})" if cant_sabor > 0 else f"➕ {prod} (Q{precio:.0f})"
                 
@@ -169,39 +209,6 @@ with tab1:
     st.text_input("👤 Nombre del trabajador:", key="nombre_trabajador", placeholder="Escribe tu nombre aquí")
 
 with tab2:
-    st.subheader("🧾 Editar o Quitar Productos")
-    if len(st.session_state.carrito) > 0:
-        df_carrito = pd.DataFrame(st.session_state.carrito)
-        resumen_pedido = df_carrito.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
-        resumen_pedido["Subtotal (Q)"] = resumen_pedido["Precio"] * resumen_pedido["Cantidad"]
-        
-        for idx, row in resumen_pedido.iterrows():
-            st.write(f"**{row['Cantidad']}x** {row['Detalle']} — **Q{row['Subtotal (Q)']:.2f}**")
-            b1, b2, b3 = st.columns(3)
-            if b1.button("➖ Quitar 1", key=f"menos_{idx}", use_container_width=True):
-                for k, item in enumerate(st.session_state.carrito):
-                    if item["Detalle"] == row["Detalle"]:
-                        st.session_state.carrito.pop(k)
-                        break
-                st.rerun()
-            if b2.button("➕ Sumar 1", key=f"mas_{idx}", use_container_width=True):
-                st.session_state.carrito.append({
-                    "Categoría": row["Categoría"],
-                    "Producto": row["Producto"],
-                    "Detalle": row["Detalle"],
-                    "Precio": row["Precio"]
-                })
-                st.rerun()
-            if b3.button("🗑️ Eliminar", key=f"borrar_{idx}", use_container_width=True):
-                st.session_state.carrito = [
-                    item for item in st.session_state.carrito if item["Detalle"] != row["Detalle"]
-                ]
-                st.rerun()
-            st.divider()
-    else:
-        st.info("El carrito está vacío. Agrega productos desde la pestaña 'Menú Rápido'.")
-
-with tab3:
     st.subheader("📊 Resumen de Ventas")
     st.caption(f"🕒 Hora actual: {ahora.strftime('%d/%m/%Y %I:%M %p')}")
     if len(st.session_state.ventas) > 0:
