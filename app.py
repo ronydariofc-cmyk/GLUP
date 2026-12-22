@@ -9,7 +9,7 @@ st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout
 # ESTILOS COMPACTOS PARA CELULAR
 st.markdown("""
     <style>
-    .block-container { padding-top: 1rem; padding-bottom: 1rem; }
+    .block-container { padding-top: 0.8rem; padding-bottom: 1rem; }
     div[data-testid="stExpander"] details summary p { font-size: 18px; font-weight: bold; }
     </style>
 """, unsafe_allow_html=True)
@@ -96,11 +96,35 @@ if "cat_abierta" not in st.session_state:
     st.session_state.cat_abierta = None
 if "ver_detalle" not in st.session_state:
     st.session_state.ver_detalle = False
+if "vista_actual" not in st.session_state:
+    st.session_state.vista_actual = "vender"
 
-tab1, tab2 = st.tabs(["🛒 Cobrar / Menú", "📊 Historial y Más Vendidos"])
+# BOTONES PRINCIPALES DE NAVEGACIÓN (SIEMPRE VISIBLES EN CELULAR)
+total_dia_acumulado = sum(v["Total (Q)"] for v in st.session_state.ventas)
+nav1, nav2 = st.columns(2)
 
-with tab1:
-    # MARCADOR GIGANTE SIEMPRE ARRIBA
+if nav1.button(
+    "🛒 Vender / Menú",
+    type="primary" if st.session_state.vista_actual == "vender" else "secondary",
+    use_container_width=True
+):
+    st.session_state.vista_actual = "vender"
+    st.rerun()
+
+if nav2.button(
+    f"💰 Cuadre (Q{total_dia_acumulado:.0f})",
+    type="primary" if st.session_state.vista_actual == "cuadre" else "secondary",
+    use_container_width=True
+):
+    st.session_state.vista_actual = "cuadre"
+    st.rerun()
+
+st.divider()
+
+# ==========================================
+# PANTALLA 1: VENDER Y COBRAR
+# ==========================================
+if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
     
@@ -114,13 +138,13 @@ with tab1:
         unsafe_allow_html=True
     )
 
-    # BARRA DE ACCIÓN RÁPIDA (COBRAR / VER Y EDITAR / LIMPIAR)
     if cant_actual > 0:
         c1, c2, c3 = st.columns([2, 2, 1])
         
         if c1.button("✅ COBRAR", type="primary", use_container_width=True):
             hora_exacta = datetime.now(zona_gt).strftime("%d/%m/%Y %I:%M:%S %p")
-            venta_id = len(st.session_state.ventas) + 1
+            fecha_corta = datetime.now(zona_gt).strftime("%d/%m/%Y")
+            venta_id = len(set(v["No. Venta"] for v in st.session_state.ventas)) + 1
             df_c = pd.DataFrame(st.session_state.carrito)
             res = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
             
@@ -128,6 +152,7 @@ with tab1:
             for _, row in res.iterrows():
                 st.session_state.ventas.append({
                     "No. Venta": venta_id,
+                    "Fecha": fecha_corta,
                     "Fecha y Hora": hora_exacta,
                     "Trabajador": trabajador_actual if trabajador_actual else "Sin nombre",
                     "Categoría": row["Categoría"],
@@ -139,10 +164,10 @@ with tab1:
             st.session_state.carrito = []
             st.session_state.cat_abierta = None
             st.session_state.ver_detalle = False
-            st.toast("¡Venta cobrada y guardada!", icon="💰")
+            st.toast("¡Venta sumada al cuadre del día!", icon="💰")
             st.rerun()
             
-        texto_editar = "🔼 Cerrar lista" if st.session_state.ver_detalle else f"📝 Editar ({cant_actual})"
+        texto_editar = "🔼 Cerrar" if st.session_state.ver_detalle else f"📝 Editar ({cant_actual})"
         if c2.button(texto_editar, use_container_width=True):
             st.session_state.ver_detalle = not st.session_state.ver_detalle
             st.rerun()
@@ -152,10 +177,9 @@ with tab1:
             st.session_state.ver_detalle = False
             st.rerun()
 
-        # VISTA DESPLEGABLE PARA REPETIR EL PEDIDO AL CLIENTE Y CORREGIR CANTIDADES
         if st.session_state.ver_detalle:
             with st.container(border=True):
-                st.write("**🧾 Resumen para confirmar con el cliente:**")
+                st.write("**🧾 Pedido para confirmar con el cliente:**")
                 df_c = pd.DataFrame(st.session_state.carrito)
                 resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
                 
@@ -164,7 +188,6 @@ with tab1:
                     subtotal = row["Precio"] * row["Cantidad"]
                     col_txt.write(f"**{row['Cantidad']}x** {row['Detalle']} (Q{subtotal:.0f})")
                     
-                    # Quitar 1 unidad
                     if col_menos.button("➖", key=f"q_menos_{idx}", use_container_width=True):
                         for k, item in enumerate(st.session_state.carrito):
                             if item["Detalle"] == row["Detalle"]:
@@ -174,7 +197,6 @@ with tab1:
                             st.session_state.ver_detalle = False
                         st.rerun()
                         
-                    # Sumar 1 unidad
                     if col_mas.button("➕", key=f"q_mas_{idx}", use_container_width=True):
                         st.session_state.carrito.append({
                             "Categoría": row["Categoría"],
@@ -184,7 +206,6 @@ with tab1:
                         })
                         st.rerun()
 
-    # TÍTULOS DESPLEGABLES (ACORDEÓN)
     for cat, productos in menu.items():
         en_carrito = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
         titulo_expander = f"{cat}  ✅ ({en_carrito})" if en_carrito > 0 else cat
@@ -206,23 +227,27 @@ with tab1:
                     })
                     st.rerun()
 
-    st.text_input("👤 Nombre del trabajador:", key="nombre_trabajador", placeholder="Escribe tu nombre aquí")
+    st.text_input("👤 Nombre del colaborador:", key="nombre_trabajador", placeholder="Escribe tu nombre aquí")
 
-with tab2:
-    st.subheader("📊 Resumen de Ventas")
-    st.caption(f"🕒 Hora actual: {ahora.strftime('%d/%m/%Y %I:%M %p')}")
+# ==========================================
+# PANTALLA 2: CUADRE DEL DÍA E HISTORIAL
+# ==========================================
+elif st.session_state.vista_actual == "cuadre":
+    st.subheader("💰 Cuadre del Día")
+    st.caption(f"🕒 {ahora.strftime('%d/%m/%Y %I:%M %p')}")
+    
     if len(st.session_state.ventas) > 0:
         df = pd.DataFrame(st.session_state.ventas)
+        total_efectivo = df["Total (Q)"].sum()
+        total_articulos = int(df["Cantidad"].sum())
+        total_clientes = df["No. Venta"].nunique()
         
-        c1, c2 = st.columns(2)
-        c1.metric("💰 Total Vendido", f"Q{df['Total (Q)'].sum():.2f}")
-        c2.metric("🥤 Productos Vendidos", int(df["Cantidad"].sum()))
-        
-        st.write("### 🏆 Productos que más se mueven")
-        ranking = df.groupby("Detalle")["Cantidad"].sum().sort_values(ascending=False)
-        st.bar_chart(ranking)
-        
-        st.write("### 📋 Historial Exacto")
-        st.dataframe(df[["Fecha y Hora", "Trabajador", "Detalle", "Cantidad", "Total (Q)"]], use_container_width=True)
-    else:
-        st.warning("Aún no hay ventas guardadas.")
+        # CUADRO GRANDE DE ENTREGA DE EFECTIVO PARA EL COLABORADOR
+        st.markdown(
+            f"""
+            <div style="background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;">
+                <span style="color: #F9E79F; font-size: 15px; font-weight: bold;">EFECTIVO A ENTREGAR EN CAJA</span><br>
+                <span style="color: #FFFFFF; font-size: 42px; font-weight: 900;">Q{total_efectivo:.2f}</span><br>
+                <span style="color: #D5DBDB; font-size: 14px;">{total_clientes} ventas | {total_articulos} productos vendidos</span>
+            </div>
+            """,
