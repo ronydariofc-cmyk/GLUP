@@ -60,7 +60,7 @@ menu = {
     "🍌 Choco Frutas (Q12)": {"Banano": 12.0, "Coco": 12.0, "Fresa": 12.0, "Kiwi": 12.0, "Melocotón": 12.0, "Melón": 12.0, "Papaya": 12.0, "Piña": 12.0, "Pan": 12.0, "Sandía": 12.0},
     "🧊 Granizada (Q15)": {"Coco": 15.0, "Cevichera": 15.0, "Fresa": 15.0, "Fruta": 15.0, "Hawaiana": 15.0, "Limón": 15.0, "Piña": 15.0, "Tamarindo": 15.0},
     "🌶️ Tajinazo's (Q12)": {"Coco": 12.0, "Fresa": 12.0, "Piña": 12.0, "Pepino": 12.0, "Sandía": 12.0},
-    "🍦 Helados (Q10)": {"Oreo": 10.0, "Fresa Crema": 10.0, "Verduras": 10.0, "Mora": 10.0, "Manía": 10.0, "Cremita": 10.0},
+    "🍦 Helados (Q10)": {"Oreo": 10.0, "Fresa Crema": 10.0, "Verduras": 10.0, "Mora": 10.0, "Manía": 10.0, "Piña": 10.0, "Cremita": 10.0},
     "🍨 Helados (Q5)": {"Fresa": 5.0, "Piña": 5.0, "Cremita": 5.0, "Mora": 5.0, "Verduras": 5.0, "Manía": 5.0},
     "🍧 Raspados (Q10)": {"Chicle": 10.0, "Coco": 10.0, "Fresa": 10.0, "Naranja": 10.0, "Piña": 10.0, "Tuti-Fruti": 10.0},
     "🌮 Snack's": {"Chévere": 15.0, "Combo Chévere": 25.0, "Nachos": 20.0}
