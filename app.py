@@ -177,9 +177,9 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
 
         "##st.write("### 🏆 Productos que Más se Mueven")
 
-            mas_vendidos = df_todas.groupby("detalle").agg(
-            Vendidos=("cantidad", "sum"),
-            Total_Q=("total", "sum")
+           mas_vendidos = df_todas.groupby("detalle").agg(
+           Vendidos=("cantidad", "sum"),
+           Total_Q=("total", "sum")
         ).sort_values(by="Vendidos", ascending=False).reset_index()
         mas_vendidos.columns = ["Producto Completo", "Cantidad Vendida", "Total Generado (Q)"]
         colores = ["#1E3A2F", "#1B4F72", "#4A235A", "#7E5109", "#145A32", "#154360"]
