@@ -23,7 +23,7 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("cat_abierta", None), ("ver_detalle", False), ("vista_actual", "vender"), ("usuario_actual", None)]:
+for k, v in [("carrito", []), ("ver_detalle", False), ("vista_actual", "vender"), ("usuario_actual", None)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
@@ -66,9 +66,16 @@ menu = {
     "🌮 Snack's": {"Chévere": 15.0, "Combo Chévere": 25.0, "Nachos": 20.0}
 }
 
+def agregar_item(cat, prod, precio):
+    st.session_state.carrito.append({
+        "Categoría": cat,
+        "Producto": prod,
+        "Detalle": f"{cat} - {prod}",
+        "Precio": precio
+    })
 
 if es_admin:
-    ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).execute().data
+    ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).limit(100000).execute().data
     df_todas = pd.DataFrame(ventas_nube) if len(ventas_nube) > 0 else pd.DataFrame()
     df_hoy = df_todas[df_todas["fecha"] == hoy_str] if (not df_todas.empty and "fecha" in df_todas.columns) else pd.DataFrame()
     total_hoy = float(df_hoy["total"].sum()) if not df_hoy.empty else 0.0
@@ -105,7 +112,6 @@ if st.session_state.vista_actual == "vender":
             filas = [{"fecha": fecha_registro_str, "fecha_hora": f"{fecha_registro_str} {hora_str}", "trabajador": usuario["nombre"], "categoria": r["Categoría"], "producto": r["Producto"], "detalle": r["Detalle"], "cantidad": int(r["Cantidad"]), "total": float(r["Precio"] * r["Cantidad"])} for _, r in res.iterrows()]
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
-            st.session_state.cat_abierta = None
             st.session_state.ver_detalle = False
             st.toast("¡Venta confirmada y guardada!", icon="✅")
             st.rerun()
@@ -139,14 +145,17 @@ if st.session_state.vista_actual == "vender":
 
     for cat, productos in menu.items():
         en_c = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
-        with st.expander(f"{cat} ✅ ({en_c})" if en_c > 0 else cat, expanded=(st.session_state.cat_abierta == cat)):
+        with st.expander(f"{cat} ✅ ({en_c})" if en_c > 0 else cat, expanded=(en_c > 0)):
             cols = st.columns(2)
             for i, (prod, precio) in enumerate(productos.items()):
                 cs = sum(1 for item in st.session_state.carrito if item["Detalle"] == f"{cat} - {prod}")
-                if cols[i % 2].button(f"➕ {prod} ({cs})" if cs > 0 else f"➕ {prod} (Q{precio:.0f})", key=f"b_{cat}_{prod}", use_container_width=True):
-                    st.session_state.cat_abierta = cat
-                    st.session_state.carrito.append({"Categoría": cat, "Producto": prod, "Detalle": f"{cat} - {prod}", "Precio": precio})
-                    st.rerun()
+                cols[i % 2].button(
+                    f"➕ {prod} ({cs})" if cs > 0 else f"➕ {prod} (Q{precio:.0f})",
+                    key=f"b_{cat}_{prod}",
+                    on_click=agregar_item,
+                    args=(cat, prod, precio),
+                    use_container_width=True
+                )
 
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
@@ -159,25 +168,34 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
     else:
         st.info(f"Aún no hay ventas registradas hoy ({hoy_str}).")
 
-    st.divider()
+    st.markdown("---")
     st.subheader("📈 Historial General y Más Vendidos")
     if not df_todas.empty:
         c1, c2 = st.columns(2)
         c1.metric("💰 Total Acumulado", f"Q{df_todas['total'].sum():.2f}")
         c2.metric("🥤 Productos Totales", int(df_todas["cantidad"].sum()))
+
         st.write("### 🏆 Productos que Más se Mueven")
-        st.bar_chart(df_todas.groupby("detalle")["cantidad"].sum().sort_values(ascending=False))
+        mas_vendidos = df_todas.groupby("detalle").agg(
+            Vendidos=("cantidad", "sum"),
+            Total_Q=("total", "sum")
+        ).sort_values(by="Vendidos", ascending=False).reset_index()
+        mas_vendidos.columns = ["Producto Completo", "Cantidad Vendida", "Total Generado (Q)"]
+        tabla_color = mas_vendidos.style.background_gradient(subset=["Cantidad Vendida"], cmap="YlGnBu").format({"Total Generado (Q)": "Q{:.2f}"})
+        st.dataframe(tabla_color, use_container_width=True, hide_index=True)
+
         st.write("### 📅 Ventas por Día")
         por_dia = df_todas.groupby("fecha")["total"].sum().reset_index()
         por_dia.columns = ["Fecha", "Total (Q)"]
         st.dataframe(por_dia, use_container_width=True, hide_index=True)
 
-        st.divider()
+        st.markdown("---")
         st.subheader("🛠️ Corregir o Eliminar un Registro")
         opciones = {f"ID #{r['id']} | {r['fecha']} | {r['detalle']} ({r['cantidad']}x - Q{r['total']:.0f})": r["id"] for _, r in df_todas.head(50).iterrows()}
         sel_texto = st.selectbox("Selecciona el registro a modificar (últimos 50):", list(opciones.keys()))
         id_sel = opciones[sel_texto]
-        reg_actual = df_todas[df_todas["id"] == id_sel].iloc[0]
+        filas_filtradas = df_todas.loc[df_todas["id"] == id_sel]
+        reg_actual = filas_filtradas.squeeze()
 
         with st.expander("✏️ Editar cantidad o fecha de este registro"):
             nueva_cant = st.number_input("Nueva cantidad:", min_value=1, value=int(reg_actual["cantidad"]))
