@@ -175,13 +175,17 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
         c1.metric("💰 Total Acumulado", f"Q{df_todas['total'].sum():.2f}")
         c2.metric("🥤 Productos Totales", int(df_todas["cantidad"].sum()))
 
-        st.write("### 🏆 Productos que Más se Mueven")
-        mas_vendidos = df_todas.groupby("detalle").agg(
+        st.write("##
+                         mas_vendidos = df_todas.groupby("detalle").agg(
             Vendidos=("cantidad", "sum"),
             Total_Q=("total", "sum")
         ).sort_values(by="Vendidos", ascending=False).reset_index()
         mas_vendidos.columns = ["Producto Completo", "Cantidad Vendida", "Total Generado (Q)"]
-        tabla_color = mas_vendidos.style.background_gradient(subset=["Cantidad Vendida"], cmap="YlGnBu").format({"Total Generado (Q)": "Q{:.2f}"})
+        colores = ["#1E3A2F", "#1B4F72", "#4A235A", "#7E5109", "#145A32", "#154360"]
+        tabla_color = mas_vendidos.style.apply(
+            lambda r: [f"background-color: {colores[r.name % len(colores)]}; color: white; font-weight: bold"] * len(r),
+            axis=1
+        ).format({"Total Generado (Q)": "Q{:.2f}"})
         st.dataframe(tabla_color, use_container_width=True, hide_index=True)
 
         st.write("### 📅 Ventas por Día")
