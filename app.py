@@ -175,8 +175,9 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
         c1.metric("💰 Total Acumulado", f"Q{df_todas['total'].sum():.2f}")
         c2.metric("🥤 Productos Totales", int(df_todas["cantidad"].sum()))
 
-        st.write("##
-                         mas_vendidos = df_todas.groupby("detalle").agg(
+        "##st.write("### 🏆 Productos que Más se Mueven")
+
+            mas_vendidos = df_todas.groupby("detalle").agg(
             Vendidos=("cantidad", "sum"),
             Total_Q=("total", "sum")
         ).sort_values(by="Vendidos", ascending=False).reset_index()
