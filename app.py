@@ -32,7 +32,7 @@ pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7
 st.markdown(f"""<style>
 div[data-testid="stLayoutWrapper"]:has(.marca-flotante),
 div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {
     position: fixed !important;
     top: 62px !important;
     left: 10px !important;
