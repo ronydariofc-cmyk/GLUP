@@ -94,16 +94,19 @@ def ventana_orden_completada():
     if os.path.exists("sonido.mp3"):
         with open("sonido.mp3", "rb") as f:
             b64 = base64.b64encode(f.read()).decode()
-    if st.session_state.usuario_actual is None:
-        if os.path.exists("logo.png"):
-            st.image("logo.png", use_container_width=True)
-        st.subheader("🔐 Iniciar Sesión - GLUP!")
-    
-    st.image("logo.png", use_container_width=True)
+        st.markdown(f'<audio autoplay="true"><source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>', unsafe_allow_html=True)
+    if st.button("✅ Siguiente Cliente", type="primary", use_container_width=True):
+        st.rerun()
 
 if st.session_state.usuario_actual is None:
+    if os.path.exists("logo.png"):
+        st.image("logo.png", use_container_width=True)
     st.subheader("🔐 Iniciar Sesión - GLUP!")
     with st.form("login_form"):
+        pin_ingresado = st.text_input("Ingresa tu PIN de 4 dígitos:", type="password", max_chars=4)
+        entrar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
+
+        
         pin_ingresado = st.text_input("Ingresa tu PIN de 4 dígitos:", type="password", max_chars=4)
         entrar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
         if entrar:
