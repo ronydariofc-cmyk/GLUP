@@ -31,7 +31,8 @@ pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante),
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
     position: fixed !important;
     top: 62px !important;
     left: 10px !important;
@@ -46,7 +47,8 @@ div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) {{
     max-height: 65vh !important;
     overflow-y: auto !important;
 }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante) [data-testid="stHorizontalBlock"],
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
@@ -54,17 +56,21 @@ div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stHo
     gap: 6px !important;
     width: 100% !important;
 }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"] {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante) [data-testid="stColumn"],
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"] {{
     width: auto !important;
     min-width: 0 !important;
 }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:first-child,
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
     flex: 1 1 auto !important;
 }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child),
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
     flex: 0 0 42px !important;
 }}
-div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) button {{
+div[data-testid="stLayoutWrapper"]:has(.marca-flotante) button,
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) button {{
     padding: 0px 4px !important;
     min-height: 32px !important;
     height: 32px !important;
@@ -370,3 +376,4 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
             supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
             st.warning("🗑️ Gasto eliminado.")
             st.rerun()
+            
