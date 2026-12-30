@@ -22,7 +22,7 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("ver_detalle", False), ("vista_actual", "vender"), ("usuario_actual", None)]:
+for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
@@ -76,6 +76,15 @@ def agregar_item(cat, prod, precio):
         "Precio": precio
     })
 
+def quitar_item(detalle):
+    for k, it in enumerate(st.session_state.carrito):
+        if it["Detalle"] == detalle:
+            st.session_state.carrito.pop(k)
+            break
+
+def vaciar_carrito():
+    st.session_state.carrito = []
+
 if es_admin:
     ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).limit(100000).execute().data
     df_todas = pd.DataFrame(ventas_nube) if len(ventas_nube) > 0 else pd.DataFrame()
@@ -100,6 +109,7 @@ if es_admin:
         st.rerun()
 else:
     st.session_state.vista_actual = "vender"
+
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
@@ -109,11 +119,22 @@ if st.session_state.vista_actual == "vender":
         fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
         fecha_registro_str = fecha_sel.strftime("%d/%m/%Y")
         if fecha_registro_str != hoy_str:
-            st.warning(f"⚠️ Registrando venta atrasada con fecha: **{fecha_registro_str}**")
+            st.warning(f"⚠️ Registrando movimiento atrasado con fecha: **{fecha_registro_str}**")
     else:
         fecha_registro_str = hoy_str
 
     if cant_actual > 0:
+        with st.expander(f"🧾 Orden Actual ({cant_actual} artículos) — Agregar / Quitar", expanded=True):
+            df_c = pd.DataFrame(st.session_state.carrito)
+            resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
+            for idx, row in resumen.iterrows():
+                ct, cm, cp = st.columns([4, 1, 1])
+                ct.write(f"**{row['Cantidad']}x** {row['Detalle']} (Q{row['Precio']*row['Cantidad']:.0f})")
+                cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
+                cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
+
+            st.button("🗑️ Eliminar toda la orden", on_click=vaciar_carrito, type="secondary", use_container_width=True)
+
         with st.container(border=True):
             pago_con = st.number_input("💵 Cliente paga con (Q):", min_value=0.0, value=float(total_actual), step=5.0)
             if pago_con >= total_actual:
@@ -123,8 +144,7 @@ if st.session_state.vista_actual == "vender":
                 falta = total_actual - pago_con
                 st.warning(f"⚠️ Faltan **Q{falta:.2f}** para completar el cobro.")
 
-        c1, c2, c3 = st.columns([2, 2, 1])
-        if c1.button("✅ COBRAR", type="primary", use_container_width=True):
+        if st.button("✅ COBRAR Y GUARDAR VENTA", type="primary", use_container_width=True):
             ahora_c = datetime.now(zona_gt)
             hora_str = ahora_c.strftime("%I:%M:%S %p") if fecha_registro_str == hoy_str else "Registro atrasado"
             df_c = pd.DataFrame(st.session_state.carrito)
@@ -132,36 +152,8 @@ if st.session_state.vista_actual == "vender":
             filas = [{"fecha": fecha_registro_str, "fecha_hora": f"{fecha_registro_str} {hora_str}", "trabajador": usuario["nombre"], "categoria": r["Categoría"], "producto": r["Producto"], "detalle": r["Detalle"], "cantidad": int(r["Cantidad"]), "total": float(r["Precio"] * r["Cantidad"])} for _, r in res.iterrows()]
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
-            st.session_state.ver_detalle = False
             st.toast("¡Venta confirmada y guardada!", icon="✅")
             st.rerun()
-        if c2.button("🔼 Cerrar" if st.session_state.ver_detalle else f"📝 Editar ({cant_actual})", use_container_width=True):
-            st.session_state.ver_detalle = not st.session_state.ver_detalle
-            st.rerun()
-        if c3.button("🗑️", use_container_width=True):
-            st.session_state.carrito = []
-            st.session_state.ver_detalle = False
-            st.rerun()
-
-        if st.session_state.ver_detalle:
-            with st.container(border=True):
-                st.write("**🧾 Pedido actual (antes de confirmar):**")
-                df_c = pd.DataFrame(st.session_state.carrito)
-                resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
-                for idx, row in resumen.iterrows():
-                    ct, cm, cp = st.columns([4, 1, 1])
-                    ct.write(f"**{row['Cantidad']}x** {row['Detalle']} (Q{row['Precio']*row['Cantidad']:.0f})")
-                    if cm.button("➖", key=f"m_{idx}", use_container_width=True):
-                        for k, it in enumerate(st.session_state.carrito):
-                            if it["Detalle"] == row["Detalle"]:
-                                st.session_state.carrito.pop(k)
-                                break
-                        if not st.session_state.carrito:
-                            st.session_state.ver_detalle = False
-                        st.rerun()
-                    if cp.button("➕", key=f"p_{idx}", use_container_width=True):
-                        st.session_state.carrito.append({"Categoría": row["Categoría"], "Producto": row["Producto"], "Detalle": row["Detalle"], "Precio": row["Precio"]})
-                        st.rerun()
 
     for cat, productos in menu.items():
         en_c = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
@@ -177,10 +169,10 @@ if st.session_state.vista_actual == "vender":
                     use_container_width=True
                 )
 
-    st.markdown("---")
-    with st.expander("💸 Registrar Gasto / Salida de Dinero"):
-        with st.form("form_gasto", clear_on_submit=True):
-            if es_admin:
+    if es_admin:
+        st.markdown("---")
+        with st.expander("💸 Registrar Gasto / Salida de Dinero (Solo Admin)"):
+            with st.form("form_gasto", clear_on_submit=True):
                 fecha_g_sel = st.date_input("📅 Fecha del gasto:", value=ahora.date(), format="DD/MM/YYYY")
                 fecha_g_str = fecha_g_sel.strftime("%d/%m/%Y")
                 fuente_g = st.radio(
@@ -188,29 +180,26 @@ if st.session_state.vista_actual == "vender":
                     ["🏦 Dinero Guardado / Otros Días (no altera caja de hoy)", "💵 Caja de Hoy (se resta del cuadre de hoy)"],
                     index=0
                 )
-            else:
-                fecha_g_str = hoy_str
-                fuente_g = "💵 Caja de Hoy (se resta del cuadre de hoy)"
+                motivo_gasto = st.text_input("Motivo del gasto (ej. Hielo, fruta, bolsas):")
+                monto_gasto = st.number_input("Monto gastado (Q):", min_value=1.0, step=1.0)
+                guardar_gasto = st.form_submit_button("💾 Guardar Gasto", type="primary", use_container_width=True)
+                if guardar_gasto:
+                    if motivo_gasto.strip() != "":
+                        ahora_g = datetime.now(zona_gt)
+                        hora_g = ahora_g.strftime("%I:%M:%S %p") if fecha_g_str == hoy_str else "Registro atrasado"
+                        prefijo = "[Fondo] " if fuente_g.startswith("🏦") else ""
+                        supabase.table("gastos").insert({
+                            "fecha": fecha_g_str,
+                            "fecha_hora": f"{fecha_g_str} {hora_g}",
+                            "trabajador": usuario["nombre"],
+                            "motivo": f"{prefijo}{motivo_gasto.strip()}",
+                            "monto": float(monto_gasto)
+                        }).execute()
+                        st.toast("💸 Gasto registrado correctamente", icon="✅")
+                        st.rerun()
+                    else:
+                        st.error("Escribe el motivo del gasto.")
 
-            motivo_gasto = st.text_input("Motivo del gasto (ej. Hielo, fruta, bolsas):")
-            monto_gasto = st.number_input("Monto gastado (Q):", min_value=1.0, step=1.0)
-            guardar_gasto = st.form_submit_button("💾 Guardar Gasto", type="primary", use_container_width=True)
-            if guardar_gasto:
-                if motivo_gasto.strip() != "":
-                    ahora_g = datetime.now(zona_gt)
-                    hora_g = ahora_g.strftime("%I:%M:%S %p") if fecha_g_str == hoy_str else "Registro atrasado"
-                    prefijo = "[Fondo] " if fuente_g.startswith("🏦") else ""
-                    supabase.table("gastos").insert({
-                        "fecha": fecha_g_str,
-                        "fecha_hora": f"{fecha_g_str} {hora_g}",
-                        "trabajador": usuario["nombre"],
-                        "motivo": f"{prefijo}{motivo_gasto.strip()}",
-                        "monto": float(monto_gasto)
-                    }).execute()
-                    st.toast("💸 Gasto registrado correctamente", icon="✅")
-                    st.rerun()
-                else:
-                    st.error("Escribe el motivo del gasto.")
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
     st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO EN CAJA DE HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Vendido hoy: Q{ventas_hoy_num:.2f}  |  Gastos de caja hoy: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
@@ -305,3 +294,4 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
             supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
             st.warning("🗑️ Gasto eliminado.")
             st.rerun()
+
