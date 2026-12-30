@@ -40,13 +40,13 @@ st.markdown(f"""<style>
     background-color: #162B22;
     border: 2px solid #2ECC71;
     border-radius: 12px;
-    padding: 6px 12px 38px 12px;
+    padding: 6px 12px 46px 12px;
     text-align: center;
     box-shadow: 0 4px 14px rgba(0,0,0,0.75);
 }}
 div[data-testid="stPopover"] {{
     position: fixed !important;
-    top: 108px !important;
+    top: 118px !important;
     left: 18px !important;
     right: 18px !important;
     z-index: 999 !important;
