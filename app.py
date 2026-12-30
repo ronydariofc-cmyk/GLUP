@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 from supabase import create_client
 
 st.set_page_config(page_title="GLUP! - Punto de Venta", page_icon="🐒", layout="centered")
-st.markdown("<style>.block-container { padding-top: 3.5rem !important; padding-bottom: 5rem !important; } div[data-testid='stExpander'] details summary p { font-size: 18px; font-weight: bold; }</style>", unsafe_allow_html=True)
 
 USUARIOS = {
     "1234": {"nombre": "Dueño (Admin)", "rol": "admin"},
@@ -26,6 +25,9 @@ hoy_str = ahora.strftime("%d/%m/%Y")
 for k, v in [("carrito", []), ("ver_detalle", False), ("vista_actual", "vender"), ("usuario_actual", None)]:
     if k not in st.session_state:
         st.session_state[k] = v
+
+pad_top = "8.8rem" if (st.session_state.usuario_actual and st.session_state.vista_actual == "vender") else "3.5rem"
+st.markdown(f"<style>.block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }} div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }} .total-flotante {{ position: fixed; top: 56px; left: 10px; right: 10px; z-index: 999; background-color: #1E3A2F; padding: 8px 12px; border-radius: 12px; text-align: center; border: 2px solid #2ECC71; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }}</style>", unsafe_allow_html=True)
 
 if os.path.exists("logo.png"):
     st.image("logo.png", use_container_width=True)
@@ -82,8 +84,11 @@ if es_admin:
 
     gastos_nube = supabase.table("gastos").select("*").order("id", desc=True).limit(100000).execute().data
     df_gastos = pd.DataFrame(gastos_nube) if len(gastos_nube) > 0 else pd.DataFrame()
-    df_gastos_hoy = df_gastos[df_gastos["fecha"] == hoy_str] if (not df_gastos.empty and "fecha" in df_gastos.columns) else pd.DataFrame()
-    gastos_hoy_num = float(df_gastos_hoy["monto"].sum()) if not df_gastos_hoy.empty else 0.0
+    if not df_gastos.empty and "fecha" in df_gastos.columns:
+        df_gastos_caja_hoy = df_gastos[(df_gastos["fecha"] == hoy_str) & (~df_gastos["motivo"].str.startswith("[Fondo]", na=False))]
+    else:
+        df_gastos_caja_hoy = pd.DataFrame()
+    gastos_hoy_num = float(df_gastos_caja_hoy["monto"].sum()) if not df_gastos_caja_hoy.empty else 0.0
     neto_hoy = ventas_hoy_num - gastos_hoy_num
 
     nav1, nav2 = st.columns(2)
@@ -98,13 +103,13 @@ else:
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
-    st.markdown(f"<div style='background-color: #1E3A2F; padding: 10px; border-radius: 10px; text-align: center; border: 2px solid #2ECC71; margin: 8px 0 10px 0;'><span style='color: #A3E4D7; font-size: 14px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual} artículos)</span><br><span style='color: #FFFFFF; font-size: 40px; font-weight: 900;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='total-flotante'><span style='color: #A3E4D7; font-size: 13px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual} artículos)</span><br><span style='color: #FFFFFF; font-size: 34px; font-weight: 900; line-height: 1.1;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
 
     if es_admin:
-        fecha_sel = st.date_input("📅 Fecha de la operación:", value=ahora.date(), format="DD/MM/YYYY")
+        fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
         fecha_registro_str = fecha_sel.strftime("%d/%m/%Y")
         if fecha_registro_str != hoy_str:
-            st.warning(f"⚠️ Registrando movimiento atrasado con fecha: **{fecha_registro_str}**")
+            st.warning(f"⚠️ Registrando venta atrasada con fecha: **{fecha_registro_str}**")
     else:
         fecha_registro_str = hoy_str
 
@@ -173,29 +178,42 @@ if st.session_state.vista_actual == "vender":
                 )
 
     st.markdown("---")
-    with st.expander("💸 Registrar Salida de Caja / Gasto"):
+    with st.expander("💸 Registrar Gasto / Salida de Dinero"):
         with st.form("form_gasto", clear_on_submit=True):
-            motivo_gasto = st.text_input("Motivo del gasto (ej. Hielo, bolsas, pajillas):")
+            if es_admin:
+                fecha_g_sel = st.date_input("📅 Fecha del gasto:", value=ahora.date(), format="DD/MM/YYYY")
+                fecha_g_str = fecha_g_sel.strftime("%d/%m/%Y")
+                fuente_g = st.radio(
+                    "¿De dónde salió el dinero?",
+                    ["🏦 Dinero Guardado / Otros Días (no altera caja de hoy)", "💵 Caja de Hoy (se resta del cuadre de hoy)"],
+                    index=0
+                )
+            else:
+                fecha_g_str = hoy_str
+                fuente_g = "💵 Caja de Hoy (se resta del cuadre de hoy)"
+
+            motivo_gasto = st.text_input("Motivo del gasto (ej. Hielo, fruta, bolsas):")
             monto_gasto = st.number_input("Monto gastado (Q):", min_value=1.0, step=1.0)
             guardar_gasto = st.form_submit_button("💾 Guardar Gasto", type="primary", use_container_width=True)
             if guardar_gasto:
                 if motivo_gasto.strip() != "":
                     ahora_g = datetime.now(zona_gt)
-                    hora_g = ahora_g.strftime("%I:%M:%S %p") if fecha_registro_str == hoy_str else "Registro atrasado"
+                    hora_g = ahora_g.strftime("%I:%M:%S %p") if fecha_g_str == hoy_str else "Registro atrasado"
+                    prefijo = "[Fondo] " if fuente_g.startswith("🏦") else ""
                     supabase.table("gastos").insert({
-                        "fecha": fecha_registro_str,
-                        "fecha_hora": f"{fecha_registro_str} {hora_g}",
+                        "fecha": fecha_g_str,
+                        "fecha_hora": f"{fecha_g_str} {hora_g}",
                         "trabajador": usuario["nombre"],
-                        "motivo": motivo_gasto.strip(),
+                        "motivo": f"{prefijo}{motivo_gasto.strip()}",
                         "monto": float(monto_gasto)
                     }).execute()
-                    st.toast("💸 Gasto descontado de caja", icon="✅")
+                    st.toast("💸 Gasto registrado correctamente", icon="✅")
                     st.rerun()
                 else:
                     st.error("Escribe el motivo del gasto.")
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
-    st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO NETO EN CAJA HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Ventas: Q{ventas_hoy_num:.2f}  |  Gastos: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
+    st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO EN CAJA DE HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Vendido hoy: Q{ventas_hoy_num:.2f}  |  Gastos de caja hoy: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
 
     if not df_hoy.empty:
         st.write("### 👤 Venta de Hoy por Colaborador")
@@ -205,21 +223,21 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
     else:
         st.info(f"Aún no hay ventas registradas hoy ({hoy_str}).")
 
-    if not df_gastos_hoy.empty:
-        st.write("### 💸 Gastos de Caja de Hoy")
-        st.dataframe(df_gastos_hoy[["id", "fecha_hora", "trabajador", "motivo", "monto"]], use_container_width=True, hide_index=True)
+    if not df_gastos_caja_hoy.empty:
+        st.write("### 💸 Gastos Tomados de la Caja de Hoy")
+        st.dataframe(df_gastos_caja_hoy[["id", "fecha_hora", "trabajador", "motivo", "monto"]], use_container_width=True, hide_index=True)
 
     st.markdown("---")
-    st.subheader("📈 Historial General, Gastos y Excel")
+    st.subheader("📈 Balance Total Acumulado y Excel")
     if not df_todas.empty:
         total_ventas_gen = float(df_todas["total"].sum())
         total_gastos_gen = float(df_gastos["monto"].sum()) if not df_gastos.empty else 0.0
         efectivo_acumulado = total_ventas_gen - total_gastos_gen
 
         c1, c2, c3 = st.columns(3)
-        c1.metric("💰 Ventas", f"Q{total_ventas_gen:.0f}")
-        c2.metric("💸 Gastos", f"Q{total_gastos_gen:.0f}")
-        c3.metric("🏦 Neto Caja", f"Q{efectivo_acumulado:.0f}")
+        c1.metric("💰 Total Vendido", f"Q{total_ventas_gen:.0f}")
+        c2.metric("💸 Total Gastos", f"Q{total_gastos_gen:.0f}")
+        c3.metric("🏦 Neto Disponible", f"Q{efectivo_acumulado:.0f}")
 
         st.write("### 📥 Descargar Reportes para Excel")
         d1, d2 = st.columns(2)
@@ -242,7 +260,7 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
         ).format({"Total Generado (Q)": "Q{:.2f}"})
         st.dataframe(tabla_color, use_container_width=True, hide_index=True)
 
-        st.write("### 📅 Balance Neto por Día (Ventas − Gastos)")
+        st.write("### 📅 Resumen por Día (Ventas y Gastos)")
         v_dia = df_todas.groupby("fecha")["total"].sum().reset_index()
         v_dia.columns = ["Fecha", "Ventas (Q)"]
         if not df_gastos.empty:
@@ -252,7 +270,7 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
         else:
             balance_dia = v_dia.copy()
             balance_dia["Gastos (Q)"] = 0.0
-        balance_dia["En Caja (Q)"] = balance_dia["Ventas (Q)"] - balance_dia["Gastos (Q)"]
+        balance_dia["Diferencia (Q)"] = balance_dia["Ventas (Q)"] - balance_dia["Gastos (Q)"]
         st.dataframe(balance_dia, use_container_width=True, hide_index=True)
 
         st.markdown("---")
@@ -279,7 +297,8 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
 
     if not df_gastos.empty:
         st.markdown("---")
-        st.subheader("🛠️ Eliminar un Gasto Registrado")
+        st.subheader("🛠️ Historial y Eliminación de Gastos")
+        st.dataframe(df_gastos[["id", "fecha", "trabajador", "motivo", "monto"]].head(30), use_container_width=True, hide_index=True)
         opc_g = {f"ID #{r['id']} | {r['fecha']} | {r['motivo']} (-Q{r['monto']:.0f})": r["id"] for _, r in df_gastos.head(50).iterrows()}
         sel_g = st.selectbox("Selecciona el gasto a eliminar (últimos 50):", list(opc_g.keys()))
         if st.button("🗑️ Eliminar este gasto", type="secondary", use_container_width=True):
