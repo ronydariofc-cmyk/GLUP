@@ -175,7 +175,7 @@ if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
 
-    st.markdown(f"<div class='barra-fija-top'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 26px; font-weight: 900; line-height: 1.15;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='barra-fija-top'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 36px; font-weight: 900; line-height: 1.15;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
 
     with st.popover(f"🧾 Ver / Editar Orden ({cant_actual})" if cant_actual > 0 else "🧾 Orden vacía (0)", use_container_width=True):
         if cant_actual > 0:
