@@ -22,12 +22,42 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None)]:
+for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("orden_abierta", False)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
-pad_top = "8.8rem" if (st.session_state.usuario_actual and st.session_state.vista_actual == "vender") else "3.5rem"
-st.markdown(f"<style>.block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }} div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }} .total-flotante {{ position: fixed; top: 56px; left: 10px; right: 10px; z-index: 999; background-color: #1E3A2F; padding: 8px 12px; border-radius: 12px; text-align: center; border: 2px solid #2ECC71; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }}</style>", unsafe_allow_html=True)
+en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
+pad_top = "10.2rem" if (en_venta and len(st.session_state.carrito) > 0) else ("8.2rem" if en_venta else "3.5rem")
+
+st.markdown(f"""<style>
+.block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
+div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
+    position: fixed;
+    top: 54px;
+    left: 10px;
+    right: 10px;
+    z-index: 999;
+    background-color: #162B22;
+    border: 2px solid #2ECC71 !important;
+    border-radius: 12px;
+    padding: 6px 10px !important;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.65);
+    max-height: 70vh;
+    overflow-y: auto;
+}}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) div[data-testid="stHorizontalBlock"] {{
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+}}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) button {{
+    padding: 2px 6px !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    font-size: 13px !important;
+}}
+</style>""", unsafe_allow_html=True)
 
 if os.path.exists("logo.png"):
     st.image("logo.png", use_container_width=True)
@@ -54,6 +84,7 @@ u1.write(f"👤 **{usuario['nombre']}**")
 if u2.button("Salir", use_container_width=True):
     st.session_state.usuario_actual = None
     st.session_state.carrito = []
+    st.session_state.orden_abierta = False
     st.rerun()
 
 menu = {
@@ -81,9 +112,15 @@ def quitar_item(detalle):
         if it["Detalle"] == detalle:
             st.session_state.carrito.pop(k)
             break
+    if len(st.session_state.carrito) == 0:
+        st.session_state.orden_abierta = False
 
 def vaciar_carrito():
     st.session_state.carrito = []
+    st.session_state.orden_abierta = False
+
+def alternar_orden():
+    st.session_state.orden_abierta = not st.session_state.orden_abierta
 
 if es_admin:
     ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).limit(100000).execute().data
@@ -109,11 +146,29 @@ if es_admin:
         st.rerun()
 else:
     st.session_state.vista_actual = "vender"
-
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
-    st.markdown(f"<div class='total-flotante'><span style='color: #A3E4D7; font-size: 13px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual} artículos)</span><br><span style='color: #FFFFFF; font-size: 34px; font-weight: 900; line-height: 1.1;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+
+    with st.container(border=True):
+        if cant_actual > 0:
+            top1, top2 = st.columns([5, 1])
+            top1.markdown(f"<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 12px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 30px; font-weight: 900; line-height: 1.05;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+            top2.button("🗑️", key="vaciar_top", on_click=vaciar_carrito, use_container_width=True)
+
+            texto_btn = f"🔼 Ocultar lista ({cant_actual})" if st.session_state.orden_abierta else f"🔽 Ver orden ({cant_actual})"
+            st.button(texto_btn, on_click=alternar_orden, use_container_width=True)
+
+            if st.session_state.orden_abierta:
+                df_c = pd.DataFrame(st.session_state.carrito)
+                resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
+                for idx, row in resumen.iterrows():
+                    ct, cm, cp = st.columns([6, 1, 1])
+                    ct.markdown(f"<span style='font-size: 13px; color: #FFFFFF;'><b>{row['Cantidad']}x</b> {row['Producto']} • <b>Q{row['Precio']*row['Cantidad']:.0f}</b></span>", unsafe_allow_html=True)
+                    cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
+                    cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
+        else:
+            st.markdown("<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 12px; font-weight: bold;'>TOTAL DEL CLIENTE (0 artículos)</span><br><span style='color: #FFFFFF; font-size: 30px; font-weight: 900; line-height: 1.05;'>Q0.00</span></div>", unsafe_allow_html=True)
 
     if es_admin:
         fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
@@ -124,17 +179,6 @@ if st.session_state.vista_actual == "vender":
         fecha_registro_str = hoy_str
 
     if cant_actual > 0:
-        with st.expander(f"🧾 Orden Actual ({cant_actual} artículos) — Agregar / Quitar", expanded=True):
-            df_c = pd.DataFrame(st.session_state.carrito)
-            resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
-            for idx, row in resumen.iterrows():
-                ct, cm, cp = st.columns([4, 1, 1])
-                ct.write(f"**{row['Cantidad']}x** {row['Detalle']} (Q{row['Precio']*row['Cantidad']:.0f})")
-                cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
-                cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
-
-            st.button("🗑️ Eliminar toda la orden", on_click=vaciar_carrito, type="secondary", use_container_width=True)
-
         with st.container(border=True):
             pago_con = st.number_input("💵 Cliente paga con (Q):", min_value=0.0, value=float(total_actual), step=5.0)
             if pago_con >= total_actual:
@@ -152,6 +196,7 @@ if st.session_state.vista_actual == "vender":
             filas = [{"fecha": fecha_registro_str, "fecha_hora": f"{fecha_registro_str} {hora_str}", "trabajador": usuario["nombre"], "categoria": r["Categoría"], "producto": r["Producto"], "detalle": r["Detalle"], "cantidad": int(r["Cantidad"]), "total": float(r["Precio"] * r["Cantidad"])} for _, r in res.iterrows()]
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
+            st.session_state.orden_abierta = False
             st.toast("¡Venta confirmada y guardada!", icon="✅")
             st.rerun()
 
@@ -199,7 +244,6 @@ if st.session_state.vista_actual == "vender":
                         st.rerun()
                     else:
                         st.error("Escribe el motivo del gasto.")
-
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
     st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO EN CAJA DE HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Vendido hoy: Q{ventas_hoy_num:.2f}  |  Gastos de caja hoy: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
@@ -294,4 +338,3 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
             supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
             st.warning("🗑️ Gasto eliminado.")
             st.rerun()
-
