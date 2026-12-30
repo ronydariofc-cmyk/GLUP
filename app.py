@@ -78,13 +78,19 @@ if es_admin:
     ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).limit(100000).execute().data
     df_todas = pd.DataFrame(ventas_nube) if len(ventas_nube) > 0 else pd.DataFrame()
     df_hoy = df_todas[df_todas["fecha"] == hoy_str] if (not df_todas.empty and "fecha" in df_todas.columns) else pd.DataFrame()
-    total_hoy = float(df_hoy["total"].sum()) if not df_hoy.empty else 0.0
+    ventas_hoy_num = float(df_hoy["total"].sum()) if not df_hoy.empty else 0.0
+
+    gastos_nube = supabase.table("gastos").select("*").order("id", desc=True).limit(100000).execute().data
+    df_gastos = pd.DataFrame(gastos_nube) if len(gastos_nube) > 0 else pd.DataFrame()
+    df_gastos_hoy = df_gastos[df_gastos["fecha"] == hoy_str] if (not df_gastos.empty and "fecha" in df_gastos.columns) else pd.DataFrame()
+    gastos_hoy_num = float(df_gastos_hoy["monto"].sum()) if not df_gastos_hoy.empty else 0.0
+    neto_hoy = ventas_hoy_num - gastos_hoy_num
 
     nav1, nav2 = st.columns(2)
     if nav1.button("🛒 Vender / Menú", type="primary" if st.session_state.vista_actual == "vender" else "secondary", use_container_width=True):
         st.session_state.vista_actual = "vender"
         st.rerun()
-    if nav2.button(f"💰 Cuadre Hoy (Q{total_hoy:.0f})", type="primary" if st.session_state.vista_actual == "cuadre" else "secondary", use_container_width=True):
+    if nav2.button(f"💰 Caja Hoy (Q{neto_hoy:.0f})", type="primary" if st.session_state.vista_actual == "cuadre" else "secondary", use_container_width=True):
         st.session_state.vista_actual = "cuadre"
         st.rerun()
 else:
@@ -95,14 +101,23 @@ if st.session_state.vista_actual == "vender":
     st.markdown(f"<div style='background-color: #1E3A2F; padding: 10px; border-radius: 10px; text-align: center; border: 2px solid #2ECC71; margin: 8px 0 10px 0;'><span style='color: #A3E4D7; font-size: 14px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual} artículos)</span><br><span style='color: #FFFFFF; font-size: 40px; font-weight: 900;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
 
     if es_admin:
-        fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
+        fecha_sel = st.date_input("📅 Fecha de la operación:", value=ahora.date(), format="DD/MM/YYYY")
         fecha_registro_str = fecha_sel.strftime("%d/%m/%Y")
         if fecha_registro_str != hoy_str:
-            st.warning(f"⚠️ Registrando venta atrasada con fecha: **{fecha_registro_str}**")
+            st.warning(f"⚠️ Registrando movimiento atrasado con fecha: **{fecha_registro_str}**")
     else:
         fecha_registro_str = hoy_str
 
     if cant_actual > 0:
+        with st.container(border=True):
+            pago_con = st.number_input("💵 Cliente paga con (Q):", min_value=0.0, value=float(total_actual), step=5.0)
+            if pago_con >= total_actual:
+                vuelto = pago_con - total_actual
+                st.markdown(f"<div style='background-color: #154360; padding: 8px; border-radius: 8px; text-align: center;'><span style='color: #AED6F1; font-size: 14px;'>VUELTO A ENTREGAR:</span> <span style='color: #FFFFFF; font-size: 26px; font-weight: 900;'>Q{vuelto:.2f}</span></div>", unsafe_allow_html=True)
+            else:
+                falta = total_actual - pago_con
+                st.warning(f"⚠️ Faltan **Q{falta:.2f}** para completar el cobro.")
+
         c1, c2, c3 = st.columns([2, 2, 1])
         if c1.button("✅ COBRAR", type="primary", use_container_width=True):
             ahora_c = datetime.now(zona_gt)
@@ -157,10 +172,32 @@ if st.session_state.vista_actual == "vender":
                     use_container_width=True
                 )
 
+    st.markdown("---")
+    with st.expander("💸 Registrar Salida de Caja / Gasto"):
+        with st.form("form_gasto", clear_on_submit=True):
+            motivo_gasto = st.text_input("Motivo del gasto (ej. Hielo, bolsas, pajillas):")
+            monto_gasto = st.number_input("Monto gastado (Q):", min_value=1.0, step=1.0)
+            guardar_gasto = st.form_submit_button("💾 Guardar Gasto", type="primary", use_container_width=True)
+            if guardar_gasto:
+                if motivo_gasto.strip() != "":
+                    ahora_g = datetime.now(zona_gt)
+                    hora_g = ahora_g.strftime("%I:%M:%S %p") if fecha_registro_str == hoy_str else "Registro atrasado"
+                    supabase.table("gastos").insert({
+                        "fecha": fecha_registro_str,
+                        "fecha_hora": f"{fecha_registro_str} {hora_g}",
+                        "trabajador": usuario["nombre"],
+                        "motivo": motivo_gasto.strip(),
+                        "monto": float(monto_gasto)
+                    }).execute()
+                    st.toast("💸 Gasto descontado de caja", icon="✅")
+                    st.rerun()
+                else:
+                    st.error("Escribe el motivo del gasto.")
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
+    st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO NETO EN CAJA HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Ventas: Q{ventas_hoy_num:.2f}  |  Gastos: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
+
     if not df_hoy.empty:
-        st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO A ENTREGAR HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{df_hoy['total'].sum():.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>{int(df_hoy['cantidad'].sum())} productos vendidos hoy</span></div>", unsafe_allow_html=True)
         st.write("### 👤 Venta de Hoy por Colaborador")
         st.dataframe(df_hoy.groupby("trabajador")["total"].sum().reset_index().rename(columns={"trabajador": "Colaborador", "total": "Total (Q)"}), use_container_width=True, hide_index=True)
         st.write("### 📋 Detalle de Ventas de Hoy")
@@ -168,18 +205,34 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
     else:
         st.info(f"Aún no hay ventas registradas hoy ({hoy_str}).")
 
+    if not df_gastos_hoy.empty:
+        st.write("### 💸 Gastos de Caja de Hoy")
+        st.dataframe(df_gastos_hoy[["id", "fecha_hora", "trabajador", "motivo", "monto"]], use_container_width=True, hide_index=True)
+
     st.markdown("---")
-    st.subheader("📈 Historial General y Más Vendidos")
+    st.subheader("📈 Historial General, Gastos y Excel")
     if not df_todas.empty:
-        c1, c2 = st.columns(2)
-        c1.metric("💰 Total Acumulado", f"Q{df_todas['total'].sum():.2f}")
-        c2.metric("🥤 Productos Totales", int(df_todas["cantidad"].sum()))
+        total_ventas_gen = float(df_todas["total"].sum())
+        total_gastos_gen = float(df_gastos["monto"].sum()) if not df_gastos.empty else 0.0
+        efectivo_acumulado = total_ventas_gen - total_gastos_gen
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("💰 Ventas", f"Q{total_ventas_gen:.0f}")
+        c2.metric("💸 Gastos", f"Q{total_gastos_gen:.0f}")
+        c3.metric("🏦 Neto Caja", f"Q{efectivo_acumulado:.0f}")
+
+        st.write("### 📥 Descargar Reportes para Excel")
+        d1, d2 = st.columns(2)
+        csv_ventas = df_todas.to_csv(index=False).encode("utf-8-sig")
+        d1.download_button("⬇️ Descargar Ventas (.csv)", data=csv_ventas, file_name=f"GLUP_Ventas_{hoy_str.replace('/', '-')}.csv", mime="text/csv", use_container_width=True)
+        if not df_gastos.empty:
+            csv_gastos = df_gastos.to_csv(index=False).encode("utf-8-sig")
+            d2.download_button("⬇️ Descargar Gastos (.csv)", data=csv_gastos, file_name=f"GLUP_Gastos_{hoy_str.replace('/', '-')}.csv", mime="text/csv", use_container_width=True)
 
         st.write("### 🏆 Productos que Más se Mueven")
-
         mas_vendidos = df_todas.groupby("detalle").agg(
-           Vendidos=("cantidad", "sum"),
-           Total_Q=("total", "sum")
+            Vendidos=("cantidad", "sum"),
+            Total_Q=("total", "sum")
         ).sort_values(by="Vendidos", ascending=False).reset_index()
         mas_vendidos.columns = ["Producto Completo", "Cantidad Vendida", "Total Generado (Q)"]
         colores = ["#1E3A2F", "#1B4F72", "#4A235A", "#7E5109", "#145A32", "#154360"]
@@ -189,29 +242,47 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
         ).format({"Total Generado (Q)": "Q{:.2f}"})
         st.dataframe(tabla_color, use_container_width=True, hide_index=True)
 
-        st.write("### 📅 Ventas por Día")
-        por_dia = df_todas.groupby("fecha")["total"].sum().reset_index()
-        por_dia.columns = ["Fecha", "Total (Q)"]
-        st.dataframe(por_dia, use_container_width=True, hide_index=True)
+        st.write("### 📅 Balance Neto por Día (Ventas − Gastos)")
+        v_dia = df_todas.groupby("fecha")["total"].sum().reset_index()
+        v_dia.columns = ["Fecha", "Ventas (Q)"]
+        if not df_gastos.empty:
+            g_dia = df_gastos.groupby("fecha")["monto"].sum().reset_index()
+            g_dia.columns = ["Fecha", "Gastos (Q)"]
+            balance_dia = pd.merge(v_dia, g_dia, on="Fecha", how="outer").fillna(0.0)
+        else:
+            balance_dia = v_dia.copy()
+            balance_dia["Gastos (Q)"] = 0.0
+        balance_dia["En Caja (Q)"] = balance_dia["Ventas (Q)"] - balance_dia["Gastos (Q)"]
+        st.dataframe(balance_dia, use_container_width=True, hide_index=True)
 
         st.markdown("---")
-        st.subheader("🛠️ Corregir o Eliminar un Registro")
+        st.subheader("🛠️ Corregir o Eliminar una Venta")
         opciones = {f"ID #{r['id']} | {r['fecha']} | {r['detalle']} ({r['cantidad']}x - Q{r['total']:.0f})": r["id"] for _, r in df_todas.head(50).iterrows()}
-        sel_texto = st.selectbox("Selecciona el registro a modificar (últimos 50):", list(opciones.keys()))
+        sel_texto = st.selectbox("Selecciona la venta a modificar (últimas 50):", list(opciones.keys()))
         id_sel = opciones[sel_texto]
         filas_filtradas = df_todas.loc[df_todas["id"] == id_sel]
         reg_actual = filas_filtradas.squeeze()
 
-        with st.expander("✏️ Editar cantidad o fecha de este registro"):
+        with st.expander("✏️ Editar cantidad o fecha de esta venta"):
             nueva_cant = st.number_input("Nueva cantidad:", min_value=1, value=int(reg_actual["cantidad"]))
             precio_unit = float(reg_actual["total"]) / int(reg_actual["cantidad"])
             nueva_fecha = st.text_input("Fecha (DD/MM/AAAA):", value=str(reg_actual["fecha"]))
             if st.button("💾 Guardar Cambios", type="primary", use_container_width=True):
                 supabase.table("ventas").update({"cantidad": int(nueva_cant), "total": float(precio_unit * nueva_cant), "fecha": nueva_fecha}).eq("id", int(id_sel)).execute()
-                st.success("✅ Registro actualizado.")
+                st.success("✅ Venta actualizada.")
                 st.rerun()
 
-        if st.button("🗑️ Eliminar este registro permanentemente", type="secondary", use_container_width=True):
+        if st.button("🗑️ Eliminar esta venta permanentemente", type="secondary", use_container_width=True):
             supabase.table("ventas").delete().eq("id", int(id_sel)).execute()
-            st.warning("🗑️ Registro eliminado.")
+            st.warning("🗑️ Venta eliminada.")
+            st.rerun()
+
+    if not df_gastos.empty:
+        st.markdown("---")
+        st.subheader("🛠️ Eliminar un Gasto Registrado")
+        opc_g = {f"ID #{r['id']} | {r['fecha']} | {r['motivo']} (-Q{r['monto']:.0f})": r["id"] for _, r in df_gastos.head(50).iterrows()}
+        sel_g = st.selectbox("Selecciona el gasto a eliminar (últimos 50):", list(opc_g.keys()))
+        if st.button("🗑️ Eliminar este gasto", type="secondary", use_container_width=True):
+            supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
+            st.warning("🗑️ Gasto eliminado.")
             st.rerun()
