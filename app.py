@@ -22,37 +22,49 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("orden_abierta", False)]:
+for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("orden_abierta", False), ("cat_activa", None)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "10.2rem" if (en_venta and len(st.session_state.carrito) > 0) else ("8.2rem" if en_venta else "3.5rem")
+pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("8.2rem" if en_venta else "3.5rem")
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
 div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }}
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
-    position: fixed;
-    top: 54px;
-    left: 10px;
-    right: 10px;
-    z-index: 999;
-    background-color: #162B22;
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) {{
+    position: fixed !important;
+    top: 52px !important;
+    left: 8px !important;
+    right: 8px !important;
+    z-index: 9999 !important;
+    background-color: #162B22 !important;
     border: 2px solid #2ECC71 !important;
-    border-radius: 12px;
+    border-radius: 12px !important;
     padding: 6px 10px !important;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.65);
-    max-height: 70vh;
-    overflow-y: auto;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.75) !important;
+    max-height: 65vh !important;
+    overflow-y: auto !important;
 }}
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) div[data-testid="stHorizontalBlock"] {{
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
-    gap: 4px !important;
+    gap: 6px !important;
 }}
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) button {{
-    padding: 2px 6px !important;
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"] {{
+    width: auto !important;
+    min-width: 0 !important;
+}}
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
+    flex: 1 1 auto !important;
+}}
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
+    flex: 0 0 40px !important;
+}}
+div[data-testid="stVerticalBlock"]:has(.marca-flotante) button {{
+    padding: 0px 4px !important;
     min-height: 30px !important;
     height: 30px !important;
     font-size: 13px !important;
@@ -85,6 +97,7 @@ if u2.button("Salir", use_container_width=True):
     st.session_state.usuario_actual = None
     st.session_state.carrito = []
     st.session_state.orden_abierta = False
+    st.session_state.cat_activa = None
     st.rerun()
 
 menu = {
@@ -100,6 +113,7 @@ menu = {
 }
 
 def agregar_item(cat, prod, precio):
+    st.session_state.cat_activa = cat
     st.session_state.carrito.append({
         "Categoría": cat,
         "Producto": prod,
@@ -118,6 +132,7 @@ def quitar_item(detalle):
 def vaciar_carrito():
     st.session_state.carrito = []
     st.session_state.orden_abierta = False
+    st.session_state.cat_activa = None
 
 def alternar_orden():
     st.session_state.orden_abierta = not st.session_state.orden_abierta
@@ -150,13 +165,13 @@ if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
 
-    with st.container(border=True):
+    with st.container():
         if cant_actual > 0:
             top1, top2 = st.columns([5, 1])
-            top1.markdown(f"<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 12px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 30px; font-weight: 900; line-height: 1.05;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+            top1.markdown(f"<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 28px; font-weight: 900; line-height: 1.05;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
             top2.button("🗑️", key="vaciar_top", on_click=vaciar_carrito, use_container_width=True)
 
-            texto_btn = f"🔼 Ocultar lista ({cant_actual})" if st.session_state.orden_abierta else f"🔽 Ver orden ({cant_actual})"
+            texto_btn = f"🔼 Ocultar ({cant_actual})" if st.session_state.orden_abierta else f"🔽 Ver orden ({cant_actual})"
             st.button(texto_btn, on_click=alternar_orden, use_container_width=True)
 
             if st.session_state.orden_abierta:
@@ -164,11 +179,11 @@ if st.session_state.vista_actual == "vender":
                 resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
                 for idx, row in resumen.iterrows():
                     ct, cm, cp = st.columns([6, 1, 1])
-                    ct.markdown(f"<span style='font-size: 13px; color: #FFFFFF;'><b>{row['Cantidad']}x</b> {row['Producto']} • <b>Q{row['Precio']*row['Cantidad']:.0f}</b></span>", unsafe_allow_html=True)
+                    ct.markdown(f"<div style='font-size: 13px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'><b>{row['Cantidad']}x</b> {row['Producto']} • <b>Q{row['Precio']*row['Cantidad']:.0f}</b></div>", unsafe_allow_html=True)
                     cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
                     cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
         else:
-            st.markdown("<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 12px; font-weight: bold;'>TOTAL DEL CLIENTE (0 artículos)</span><br><span style='color: #FFFFFF; font-size: 30px; font-weight: 900; line-height: 1.05;'>Q0.00</span></div>", unsafe_allow_html=True)
+            st.markdown("<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE (0)</span><br><span style='color: #FFFFFF; font-size: 28px; font-weight: 900; line-height: 1.05;'>Q0.00</span></div>", unsafe_allow_html=True)
 
     if es_admin:
         fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
@@ -197,12 +212,13 @@ if st.session_state.vista_actual == "vender":
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
             st.session_state.orden_abierta = False
+            st.session_state.cat_activa = None
             st.toast("¡Venta confirmada y guardada!", icon="✅")
             st.rerun()
 
     for cat, productos in menu.items():
         en_c = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
-        with st.expander(f"{cat} ✅ ({en_c})" if en_c > 0 else cat, expanded=(en_c > 0)):
+        with st.expander(f"{cat} ✅ ({en_c})" if en_c > 0 else cat, expanded=(st.session_state.cat_activa == cat)):
             cols = st.columns(2)
             for i, (prod, precio) in enumerate(productos.items()):
                 cs = sum(1 for item in st.session_state.carrito if item["Detalle"] == f"{cat} - {prod}")
