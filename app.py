@@ -105,10 +105,6 @@ if st.session_state.usuario_actual is None:
     with st.form("login_form"):
         pin_ingresado = st.text_input("Ingresa tu PIN de 4 dígitos:", type="password", max_chars=4)
         entrar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
-
-        
-        pin_ingresado = st.text_input("Ingresa tu PIN de 4 dígitos:", type="password", max_chars=4)
-        entrar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
         if entrar:
             if pin_ingresado in USUARIOS:
                 st.session_state.usuario_actual = USUARIOS[pin_ingresado]
