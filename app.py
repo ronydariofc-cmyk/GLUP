@@ -30,8 +30,8 @@ en_venta = (st.session_state.usuario_actual is not None and st.session_state.vis
 pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.8rem" if en_venta else "3.5rem")
 
 st.markdown(f"""<style>
-.block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
 div[data-testid="stLayoutWrapper"]:has(.marca-flotante),
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {
 div[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
     position: fixed !important;
     top: 62px !important;
