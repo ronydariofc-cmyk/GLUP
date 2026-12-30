@@ -27,22 +27,23 @@ for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", Non
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "9.8rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.4rem" if en_venta else "3.5rem")
+pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.8rem" if en_venta else "3.5rem")
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
 div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) {{
     position: fixed !important;
-    top: 52px !important;
+    top: 62px !important;
     left: 10px !important;
     right: 10px !important;
     z-index: 9999 !important;
     background-color: #162B22 !important;
     border: 2px solid #2ECC71 !important;
     border-radius: 12px !important;
-    padding: 6px 10px !important;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.75) !important;
-    max-height: 60vh !important;
+    padding: 8px 10px !important;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.85) !important;
+    height: auto !important;
+    max-height: 65vh !important;
     overflow-y: auto !important;
 }}
 div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
@@ -51,6 +52,7 @@ div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stHo
     flex-wrap: nowrap !important;
     align-items: center !important;
     gap: 6px !important;
+    width: 100% !important;
 }}
 div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"] {{
     width: auto !important;
@@ -60,18 +62,15 @@ div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stCo
     flex: 1 1 auto !important;
 }}
 div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
-    flex: 0 0 40px !important;
+    flex: 0 0 42px !important;
 }}
 div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) button {{
     padding: 0px 4px !important;
-    min-height: 30px !important;
-    height: 30px !important;
+    min-height: 32px !important;
+    height: 32px !important;
     font-size: 13px !important;
 }}
 </style>""", unsafe_allow_html=True)
-
-if os.path.exists("logo.png"):
-    st.image("logo.png", use_container_width=True)
 
 if st.session_state.usuario_actual is None:
     st.subheader("🔐 Iniciar Sesión - GLUP!")
