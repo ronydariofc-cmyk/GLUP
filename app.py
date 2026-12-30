@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import os
+import base64
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from supabase import create_client
@@ -22,12 +23,12 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("cat_activa", None)]:
+for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("cat_activa", None), ("mostrar_exito", False)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "9.5rem" if en_venta else "3.5rem"
+pad_top = "9.8rem" if en_venta else "3.5rem"
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
@@ -46,7 +47,7 @@ st.markdown(f"""<style>
 }}
 div[data-testid="stPopover"] {{
     position: fixed !important;
-    top: 126px !important;
+    top: 118px !important;
     left: 18px !important;
     right: 18px !important;
     z-index: 999 !important;
@@ -84,6 +85,18 @@ div[data-testid="stPopoverBody"] button {{
     height: 30px !important;
 }}
 </style>""", unsafe_allow_html=True)
+
+@st.dialog("🎉 ¡Orden Completada!")
+def ventana_orden_completada():
+    if os.path.exists("mono_ok.png"):
+        st.image("mono_ok.png", use_container_width=True)
+    st.markdown("<h3 style='text-align: center; color: #2ECC71; margin-top: 4px;'>¡Orden completada con éxito!</h3>", unsafe_allow_html=True)
+    if os.path.exists("sonido.mp3"):
+        with open("sonido.mp3", "rb") as f:
+            b64 = base64.b64encode(f.read()).decode()
+        st.markdown(f'<audio autoplay="true"><source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>', unsafe_allow_html=True)
+    if st.button("✅ Siguiente Cliente", type="primary", use_container_width=True):
+        st.rerun()
 
 if os.path.exists("logo.png"):
     st.image("logo.png", use_container_width=True)
@@ -172,6 +185,10 @@ if es_admin:
 else:
     st.session_state.vista_actual = "vender"
 if st.session_state.vista_actual == "vender":
+    if st.session_state.mostrar_exito:
+        st.session_state.mostrar_exito = False
+        ventana_orden_completada()
+
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
 
@@ -217,7 +234,7 @@ if st.session_state.vista_actual == "vender":
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
             st.session_state.cat_activa = None
-            st.toast("¡Venta confirmada y guardada!", icon="✅")
+            st.session_state.mostrar_exito = True
             st.rerun()
 
     for cat, productos in menu.items():
