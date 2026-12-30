@@ -46,7 +46,7 @@ st.markdown(f"""<style>
 }}
 div[data-testid="stPopover"] {{
     position: fixed !important;
-    top: 118px !important;
+    top: 126px !important;
     left: 18px !important;
     right: 18px !important;
     z-index: 999 !important;
