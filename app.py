@@ -94,11 +94,11 @@ def ventana_orden_completada():
     if os.path.exists("sonido.mp3"):
         with open("sonido.mp3", "rb") as f:
             b64 = base64.b64encode(f.read()).decode()
-        st.markdown(f'<audio autoplay="true"><source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>', unsafe_allow_html=True)
-    if st.button("✅ Siguiente Cliente", type="primary", use_container_width=True):
-        st.rerun()
-
-if os.path.exists("logo.png"):
+        if st.session_state.usuario_actual is None:
+    if os.path.exists("logo.png"):
+        st.image("logo.png", use_container_width=True)
+    st.subheader("🔐 Iniciar Sesión - GLUP!")
+    
     st.image("logo.png", use_container_width=True)
 
 if st.session_state.usuario_actual is None:
