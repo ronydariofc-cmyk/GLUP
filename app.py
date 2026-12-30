@@ -22,53 +22,66 @@ zona_gt = ZoneInfo("America/Guatemala")
 ahora = datetime.now(zona_gt)
 hoy_str = ahora.strftime("%d/%m/%Y")
 
-for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("orden_abierta", False), ("cat_activa", None)]:
+for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", None), ("cat_activa", None)]:
     if k not in st.session_state:
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "10.8rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.8rem" if en_venta else "3.5rem")
+pad_top = "9.5rem" if en_venta else "3.5rem"
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) {{
-    position: fixed !important;
-    top: 62px !important;
-    left: 10px !important;
-    right: 10px !important;
-    z-index: 9999 !important;
-    background-color: #162B22 !important;
-    border: 2px solid #2ECC71 !important;
-    border-radius: 12px !important;
-    padding: 8px 10px !important;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.85) !important;
-    height: auto !important;
-    max-height: 65vh !important;
-    overflow-y: auto !important;
+.barra-fija-top {{
+    position: fixed;
+    top: 56px;
+    left: 8px;
+    right: 8px;
+    z-index: 998;
+    background-color: #162B22;
+    border: 2px solid #2ECC71;
+    border-radius: 12px;
+    padding: 6px 12px 38px 12px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.75);
 }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
+div[data-testid="stPopover"] {{
+    position: fixed !important;
+    top: 108px !important;
+    left: 18px !important;
+    right: 18px !important;
+    z-index: 999 !important;
+}}
+div[data-testid="stPopover"] > button {{
+    width: 100% !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0px 8px !important;
+    font-size: 13px !important;
+    background-color: #1E3A2F !important;
+    border: 1px solid #2ECC71 !important;
+    color: #FFFFFF !important;
+}}
+div[data-testid="stPopoverBody"] [data-testid="stHorizontalBlock"] {{
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
-    gap: 6px !important;
-    width: 100% !important;
+    gap: 4px !important;
 }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) [data-testid="stColumn"] {{
+div[data-testid="stPopoverBody"] [data-testid="stColumn"] {{
     width: auto !important;
     min-width: 0 !important;
 }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) [data-testid="stColumn"]:first-child {{
+div[data-testid="stPopoverBody"] [data-testid="stColumn"]:first-child {{
     flex: 1 1 auto !important;
 }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
-    flex: 0 0 42px !important;
+div[data-testid="stPopoverBody"] [data-testid="stColumn"]:not(:first-child) {{
+    flex: 0 0 38px !important;
 }}
-div[data-testid="stLayoutWrapper"]:not([data-testid="stColumn"]):has([data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]):has(.marca-flotante) button {{
+div[data-testid="stPopoverBody"] button {{
     padding: 0px 4px !important;
-    min-height: 32px !important;
-    height: 32px !important;
-    font-size: 13px !important;
+    min-height: 30px !important;
+    height: 30px !important;
 }}
 </style>""", unsafe_allow_html=True)
 
@@ -97,7 +110,6 @@ u1.write(f"👤 **{usuario['nombre']}**")
 if u2.button("Salir", use_container_width=True):
     st.session_state.usuario_actual = None
     st.session_state.carrito = []
-    st.session_state.orden_abierta = False
     st.session_state.cat_activa = None
     st.rerun()
 
@@ -127,16 +139,10 @@ def quitar_item(detalle):
         if it["Detalle"] == detalle:
             st.session_state.carrito.pop(k)
             break
-    if len(st.session_state.carrito) == 0:
-        st.session_state.orden_abierta = False
 
 def vaciar_carrito():
     st.session_state.carrito = []
-    st.session_state.orden_abierta = False
     st.session_state.cat_activa = None
-
-def alternar_orden():
-    st.session_state.orden_abierta = not st.session_state.orden_abierta
 
 def alternar_cat(cat):
     st.session_state.cat_activa = None if st.session_state.cat_activa == cat else cat
@@ -169,25 +175,20 @@ if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
 
-    with st.container(border=True):
+    st.markdown(f"<div class='barra-fija-top'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 26px; font-weight: 900; line-height: 1.15;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+
+    with st.popover(f"🧾 Ver / Editar Orden ({cant_actual})" if cant_actual > 0 else "🧾 Orden vacía (0)", use_container_width=True):
         if cant_actual > 0:
-            top1, top2 = st.columns([5, 1])
-            top1.markdown(f"<div class='marca-flotante' style='text-align: center; padding-bottom: 4px;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 24px; font-weight: 900; line-height: 1.3;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
-            top2.button("🗑️", key="vaciar_top", on_click=vaciar_carrito, use_container_width=True)
-
-            texto_btn = f"🔼 Ocultar ({cant_actual})" if st.session_state.orden_abierta else f"🔽 Ver orden ({cant_actual})"
-            st.button(texto_btn, on_click=alternar_orden, use_container_width=True)
-
-            if st.session_state.orden_abierta:
-                df_c = pd.DataFrame(st.session_state.carrito)
-                resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
-                for idx, row in resumen.iterrows():
-                    ct, cm, cp = st.columns([6, 1, 1])
-                    ct.markdown(f"<div style='font-size: 13px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'><b>{row['Cantidad']}x</b> {row['Producto']} • <b>Q{row['Precio']*row['Cantidad']:.0f}</b></div>", unsafe_allow_html=True)
-                    cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
-                    cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
+            df_c = pd.DataFrame(st.session_state.carrito)
+            resumen = df_c.groupby(["Categoría", "Producto", "Detalle", "Precio"]).size().reset_index(name="Cantidad")
+            for idx, row in resumen.iterrows():
+                ct, cm, cp = st.columns([6, 1, 1])
+                ct.markdown(f"<div style='font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'><b>{row['Cantidad']}x</b> {row['Producto']} • <b>Q{row['Precio']*row['Cantidad']:.0f}</b></div>", unsafe_allow_html=True)
+                cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
+                cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
+            st.button("🗑️ Vaciar orden", on_click=vaciar_carrito, type="secondary", use_container_width=True)
         else:
-            st.markdown("<div class='marca-flotante' style='text-align: center; padding-bottom: 4px;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE (0)</span><br><span style='color: #FFFFFF; font-size: 24px; font-weight: 900; line-height: 1.3;'>Q0.00</span></div>", unsafe_allow_html=True)
+            st.write("Aún no has agregado productos.")
 
     if es_admin:
         fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
@@ -215,7 +216,6 @@ if st.session_state.vista_actual == "vender":
             filas = [{"fecha": fecha_registro_str, "fecha_hora": f"{fecha_registro_str} {hora_str}", "trabajador": usuario["nombre"], "categoria": r["Categoría"], "producto": r["Producto"], "detalle": r["Detalle"], "cantidad": int(r["Cantidad"]), "total": float(r["Precio"] * r["Cantidad"])} for _, r in res.iterrows()]
             supabase.table("ventas").insert(filas).execute()
             st.session_state.carrito = []
-            st.session_state.orden_abierta = False
             st.session_state.cat_activa = None
             st.toast("¡Venta confirmada y guardada!", icon="✅")
             st.rerun()
