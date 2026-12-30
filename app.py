@@ -72,6 +72,9 @@ div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) button {{
 }}
 </style>""", unsafe_allow_html=True)
 
+if os.path.exists("logo.png"):
+    st.image("logo.png", use_container_width=True)
+
 if st.session_state.usuario_actual is None:
     st.subheader("🔐 Iniciar Sesión - GLUP!")
     with st.form("login_form"):
@@ -162,7 +165,6 @@ if es_admin:
         st.rerun()
 else:
     st.session_state.vista_actual = "vender"
-
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
@@ -170,7 +172,7 @@ if st.session_state.vista_actual == "vender":
     with st.container(border=True):
         if cant_actual > 0:
             top1, top2 = st.columns([5, 1])
-            top1.markdown(f"<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 28px; font-weight: 900; line-height: 1.05;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
+            top1.markdown(f"<div class='marca-flotante' style='text-align: center; padding-bottom: 4px;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 24px; font-weight: 900; line-height: 1.3;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
             top2.button("🗑️", key="vaciar_top", on_click=vaciar_carrito, use_container_width=True)
 
             texto_btn = f"🔼 Ocultar ({cant_actual})" if st.session_state.orden_abierta else f"🔽 Ver orden ({cant_actual})"
@@ -185,7 +187,7 @@ if st.session_state.vista_actual == "vender":
                     cm.button("➖", key=f"m_{idx}", on_click=quitar_item, args=(row["Detalle"],), use_container_width=True)
                     cp.button("➕", key=f"p_{idx}", on_click=agregar_item, args=(row["Categoría"], row["Producto"], row["Precio"]), use_container_width=True)
         else:
-            st.markdown("<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE (0)</span><br><span style='color: #FFFFFF; font-size: 28px; font-weight: 900; line-height: 1.05;'>Q0.00</span></div>", unsafe_allow_html=True)
+            st.markdown("<div class='marca-flotante' style='text-align: center; padding-bottom: 4px;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL DEL CLIENTE (0)</span><br><span style='color: #FFFFFF; font-size: 24px; font-weight: 900; line-height: 1.3;'>Q0.00</span></div>", unsafe_allow_html=True)
 
     if es_admin:
         fecha_sel = st.date_input("📅 Fecha de la venta:", value=ahora.date(), format="DD/MM/YYYY")
@@ -274,7 +276,6 @@ if st.session_state.vista_actual == "vender":
                         st.rerun()
                     else:
                         st.error("Escribe el motivo del gasto.")
-
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
     st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO EN CAJA DE HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Vendido hoy: Q{ventas_hoy_num:.2f}  |  Gastos de caja hoy: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
@@ -369,4 +370,3 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
             supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
             st.warning("🗑️ Gasto eliminado.")
             st.rerun()
-
