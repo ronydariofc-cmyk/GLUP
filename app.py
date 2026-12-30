@@ -27,43 +27,43 @@ for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", Non
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "10.5rem" if (en_venta and len(st.session_state.carrito) > 0) else ("8.2rem" if en_venta else "3.5rem")
+pad_top = "10.2rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.8rem" if en_venta else "3.5rem")
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
 div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
     position: fixed !important;
     top: 52px !important;
-    left: 8px !important;
-    right: 8px !important;
+    left: 10px !important;
+    right: 10px !important;
     z-index: 9999 !important;
     background-color: #162B22 !important;
     border: 2px solid #2ECC71 !important;
     border-radius: 12px !important;
     padding: 6px 10px !important;
     box-shadow: 0 6px 18px rgba(0,0,0,0.75) !important;
-    max-height: 65vh !important;
+    max-height: 60vh !important;
     overflow-y: auto !important;
 }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     gap: 6px !important;
 }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"] {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"] {{
     width: auto !important;
     min-width: 0 !important;
 }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
     flex: 1 1 auto !important;
 }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
     flex: 0 0 40px !important;
 }}
-div[data-testid="stVerticalBlock"]:has(.marca-flotante) button {{
+[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) button {{
     padding: 0px 4px !important;
     min-height: 30px !important;
     height: 30px !important;
@@ -165,7 +165,7 @@ if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
 
-    with st.container():
+    with st.container(border=True):
         if cant_actual > 0:
             top1, top2 = st.columns([5, 1])
             top1.markdown(f"<div class='marca-flotante' style='text-align: center;'><span style='color: #A3E4D7; font-size: 11px; font-weight: bold;'>TOTAL ({cant_actual})</span><br><span style='color: #FFFFFF; font-size: 28px; font-weight: 900; line-height: 1.05;'>Q{total_actual:.2f}</span></div>", unsafe_allow_html=True)
