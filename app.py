@@ -94,10 +94,10 @@ def ventana_orden_completada():
     if os.path.exists("sonido.mp3"):
         with open("sonido.mp3", "rb") as f:
             b64 = base64.b64encode(f.read()).decode()
-        if st.session_state.usuario_actual is None:
-    if os.path.exists("logo.png"):
-        st.image("logo.png", use_container_width=True)
-    st.subheader("🔐 Iniciar Sesión - GLUP!")
+    if st.session_state.usuario_actual is None:
+        if os.path.exists("logo.png"):
+            st.image("logo.png", use_container_width=True)
+        st.subheader("🔐 Iniciar Sesión - GLUP!")
     
     st.image("logo.png", use_container_width=True)
 
