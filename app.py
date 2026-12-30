@@ -27,12 +27,11 @@ for k, v in [("carrito", []), ("vista_actual", "vender"), ("usuario_actual", Non
         st.session_state[k] = v
 
 en_venta = (st.session_state.usuario_actual is not None and st.session_state.vista_actual == "vender")
-pad_top = "10.2rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.8rem" if en_venta else "3.5rem")
+pad_top = "9.8rem" if (en_venta and len(st.session_state.carrito) > 0) else ("7.4rem" if en_venta else "3.5rem")
 
 st.markdown(f"""<style>
 .block-container {{ padding-top: {pad_top} !important; padding-bottom: 5rem !important; }}
-div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight: bold; }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) {{
     position: fixed !important;
     top: 52px !important;
     left: 10px !important;
@@ -46,24 +45,24 @@ div[data-testid='stExpander'] details summary p {{ font-size: 18px; font-weight:
     max-height: 60vh !important;
     overflow-y: auto !important;
 }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stHorizontalBlock"] {{
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     gap: 6px !important;
 }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"] {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"] {{
     width: auto !important;
     min-width: 0 !important;
 }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"]:first-child {{
     flex: 1 1 auto !important;
 }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) [data-testid="stColumn"]:not(:first-child) {{
     flex: 0 0 40px !important;
 }}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.marca-flotante) button {{
+div[data-testid="stVerticalBlock"] > div:has(.marca-flotante) button {{
     padding: 0px 4px !important;
     min-height: 30px !important;
     height: 30px !important;
@@ -137,6 +136,9 @@ def vaciar_carrito():
 def alternar_orden():
     st.session_state.orden_abierta = not st.session_state.orden_abierta
 
+def alternar_cat(cat):
+    st.session_state.cat_activa = None if st.session_state.cat_activa == cat else cat
+
 if es_admin:
     ventas_nube = supabase.table("ventas").select("*").order("id", desc=True).limit(100000).execute().data
     df_todas = pd.DataFrame(ventas_nube) if len(ventas_nube) > 0 else pd.DataFrame()
@@ -161,6 +163,7 @@ if es_admin:
         st.rerun()
 else:
     st.session_state.vista_actual = "vender"
+
 if st.session_state.vista_actual == "vender":
     total_actual = sum(item["Precio"] for item in st.session_state.carrito)
     cant_actual = len(st.session_state.carrito)
@@ -218,17 +221,29 @@ if st.session_state.vista_actual == "vender":
 
     for cat, productos in menu.items():
         en_c = sum(1 for item in st.session_state.carrito if item["Categoría"] == cat)
-        with st.expander(f"{cat} ✅ ({en_c})" if en_c > 0 else cat, expanded=(st.session_state.cat_activa == cat)):
-            cols = st.columns(2)
-            for i, (prod, precio) in enumerate(productos.items()):
-                cs = sum(1 for item in st.session_state.carrito if item["Detalle"] == f"{cat} - {prod}")
-                cols[i % 2].button(
-                    f"➕ {prod} ({cs})" if cs > 0 else f"➕ {prod} (Q{precio:.0f})",
-                    key=f"b_{cat}_{prod}",
-                    on_click=agregar_item,
-                    args=(cat, prod, precio),
-                    use_container_width=True
-                )
+        esta_abierta = (st.session_state.cat_activa == cat)
+        flecha = "🔽" if esta_abierta else "▶️"
+        etiqueta = f"{flecha} {cat} ✅ ({en_c})" if en_c > 0 else f"{flecha} {cat}"
+        st.button(
+            etiqueta,
+            key=f"cat_btn_{cat}",
+            on_click=alternar_cat,
+            args=(cat,),
+            type="primary" if esta_abierta else "secondary",
+            use_container_width=True
+        )
+        if esta_abierta:
+            with st.container(border=True):
+                cols = st.columns(2)
+                for i, (prod, precio) in enumerate(productos.items()):
+                    cs = sum(1 for item in st.session_state.carrito if item["Detalle"] == f"{cat} - {prod}")
+                    cols[i % 2].button(
+                        f"➕ {prod} ({cs})" if cs > 0 else f"➕ {prod} (Q{precio:.0f})",
+                        key=f"b_{cat}_{prod}",
+                        on_click=agregar_item,
+                        args=(cat, prod, precio),
+                        use_container_width=True
+                    )
 
     if es_admin:
         st.markdown("---")
@@ -260,6 +275,7 @@ if st.session_state.vista_actual == "vender":
                         st.rerun()
                     else:
                         st.error("Escribe el motivo del gasto.")
+
 elif st.session_state.vista_actual == "cuadre" and es_admin:
     st.subheader(f"💰 Cuadre de Hoy ({hoy_str})")
     st.markdown(f"<div style='background-color: #1B2631; padding: 15px; border-radius: 10px; text-align: center; border: 2px solid #F1C40F; margin-bottom: 15px;'><span style='color: #F9E79F; font-size: 15px; font-weight: bold;'>EFECTIVO EN CAJA DE HOY</span><br><span style='color: #FFFFFF; font-size: 42px; font-weight: 900;'>Q{neto_hoy:.2f}</span><br><span style='color: #D5DBDB; font-size: 14px;'>Vendido hoy: Q{ventas_hoy_num:.2f}  |  Gastos de caja hoy: -Q{gastos_hoy_num:.2f}</span></div>", unsafe_allow_html=True)
@@ -354,3 +370,4 @@ elif st.session_state.vista_actual == "cuadre" and es_admin:
             supabase.table("gastos").delete().eq("id", int(opc_g[sel_g])).execute()
             st.warning("🗑️ Gasto eliminado.")
             st.rerun()
+
